@@ -73,7 +73,7 @@ export function ShopProfileForm({shop,reload,saved,onPartialSave}:{shop:Shop|nul
     <form className="product-form" onSubmit={submit}>
       <fieldset className="product-form" disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
         <section><div className="form-grid">
-          <Field label="Shop name" name="shop_name" value={form.shop_name} onChange={value=>set('shop_name',value)} required maxLength={120} error={fields.shop_name}/>
+          <Field label="Business Name" name="shop_name" value={form.shop_name} onChange={value=>set('shop_name',value)} required maxLength={120} error={fields.shop_name}/>
           <Field label="Phone" name="phone" value={form.phone} onChange={value=>set('phone',value)} required maxLength={32} error={fields.phone}/>
           <label className="full">Description<textarea maxLength={5000} value={form.description??''} onChange={event=>set('description',event.target.value)} aria-invalid={Boolean(fields.description)}/>{fields.description&&<small>{fields.description}</small>}</label>
         </div></section>

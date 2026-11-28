@@ -1,3 +1,7 @@
+import { useSearchParams } from 'react-router-dom';
+import { SellerPaymentTabs } from '../components/SellerPaymentTabs';
+import { SellerPaymentOverview } from '../components/SellerPaymentOverview';
+import { SellerPaymentSettingsContent } from './PaymentSettingsPages';
 import { useCallback, useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { FileText, RefreshCw, Wallet } from 'lucide-react';
@@ -21,6 +25,7 @@ function date(value:string|null){return value?new Date(value).toLocaleString():'
 type Act=(operation:()=>Promise<unknown>,orderId:string)=>Promise<boolean>;
 
 export function PaymentsPage(){
+  const [query]=useSearchParams();const tab=['history','settings'].includes(query.get('tab')??'')?query.get('tab')!:'overview';
   const {user}=useAuth();const role=user!.role.toLowerCase() as 'buyer'|'seller'|'admin';
   const admin=role==='admin';const [offset,setOffset]=useState(0);
   const load=useCallback(async()=>({offset,page:await paymentsApi.list(offset),metrics:admin?await paymentsApi.metrics():null}),[offset,admin]);
@@ -36,7 +41,7 @@ export function PaymentsPage(){
     finally{saving.current=false;if(mounted.current)setBusy(false);}
   }
   const sellerLoading=resource.loading||Boolean(resource.data&&resource.data.offset!==offset);
-  if(role==='seller')return <DashboardShell role="seller"><SellerPayments rows={!sellerLoading&&!resource.error?resource.data?.page.items??null:null} loading={sellerLoading} loadError={resource.error} actionError={error} notice={notice} busy={busy} offset={offset} hasMore={resource.data?.offset===offset&&resource.data.page.has_more} refresh={()=>void resource.reload()} changePage={changePage} act={act}/></DashboardShell>;
+  if(role==='seller')return <DashboardShell role="seller"><SellerPaymentTabs active={tab}/>{tab==='settings'?<SellerPaymentSettingsContent/>:tab==='overview'?<><PageTop eyebrow="Your business" title="Payments"/><SellerPaymentOverview/></>:<SellerPayments rows={!sellerLoading&&!resource.error?resource.data?.page.items??null:null} loading={sellerLoading} loadError={resource.error} actionError={error} notice={notice} busy={busy} offset={offset} hasMore={resource.data?.offset===offset&&resource.data.page.has_more} refresh={()=>void resource.reload()} changePage={changePage} act={act}/>}</DashboardShell>;
   return <DashboardShell role={role}><div className="payments-workspace"><PageTop eyebrow={admin?'Administration':'Direct payments'} title={admin?'Payments & Transactions':'Payments'} action={<button className="btn btn-outline" disabled={busy||resource.loading} onClick={()=>void resource.reload()}><RefreshCw size={18} aria-hidden="true"/>Refresh payments</button>}/>
     <p>{role==='buyer'?'Select your method at checkout. COD is due at delivery; prepaid UPI remains disabled pending business approval. Placing an order never confirms payment.':'Review order values and seller-recorded collections. Buyer reports remain unverified claims.'} Delivery is seller-managed. What Not? does not collect funds or charge commission.</p>
     <p className="payment-disclosure">A buyer report is a claim. Seller confirmation is not bank verification. Order delivery never confirms payment. This app does not issue refunds; arrange any external refund with the seller.</p>

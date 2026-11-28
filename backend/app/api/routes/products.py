@@ -38,3 +38,7 @@ def set_product_active(product_id: IdentifierPath, payload: ProductActivation, u
 @router.post("/{product_id}/resubmit", response_model=ProductResponse, description='Resubmit only an owned rejected product.')
 def resubmit_product(product_id: IdentifierPath, user: Seller, session: TransactionSession, request: Request):
     return product_response(ProductService(session).resubmit(user.id, product_id), request.app.state.settings)
+
+@router.post('/{product_id}/archive',response_model=ProductResponse)
+def archive_product(product_id:IdentifierPath,user:Seller,session:TransactionSession,request:Request):
+    return product_response(ProductService(session).archive(user.id,product_id),request.app.state.settings)

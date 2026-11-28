@@ -12,6 +12,12 @@ from app.schemas.location import Coordinate
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
+from app.schemas.creative import ReviewInput
+from app.services.product_reviews import ProductReviewService
+@router.post('/{order_id}/products/{product_id}/review')
+def review_product(order_id:IdentifierPath,product_id:IdentifierPath,payload:ReviewInput,user:Buyer,session:TransactionSession):
+    return ProductReviewService(session).create(user.id,order_id,product_id,payload)
+
 
 @router.get("", response_model=list[OrderResponse], description='List orders owned by the authenticated buyer or seller.')
 def list_orders(user: OrderActor, session: TransactionSession, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=100)):

@@ -106,3 +106,7 @@ def complete(engagement_id: IdentifierPath, user: Buyer, session: TransactionSes
 @router.post('/engagements/{engagement_id}/review')
 def review(engagement_id: IdentifierPath, payload: ReviewInput, user: Buyer, session: TransactionSession):
     return view(CreativeService(session).review(user.id, engagement_id, payload))
+
+@router.post('/listings/{listing_id}/archive')
+def archive_listing(listing_id:IdentifierPath,user:Seller,session:TransactionSession):
+    return view(CreativeService(session).archive(user.id,listing_id))

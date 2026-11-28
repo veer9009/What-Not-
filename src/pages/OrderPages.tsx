@@ -1,3 +1,5 @@
+import { SellerOrderList } from '../components/SellerOrderList';
+import { SellerOrderStats } from '../components/SellerOrderStats';
 import { useCallback, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DashboardShell, EmptyState, PageTop } from '../components/Shared';
@@ -32,13 +34,13 @@ export function OrderHistoryPage() {
   const resource = useResource(load);
   return <DashboardShell role={role}>
     <PageTop eyebrow="Order history" title={role === 'buyer' ? 'Your orders' : 'Incoming orders'} action={<Link className="btn btn-outline" to={`/${role}/payments`}>View payments</Link>}/>
-    <p className="approval-help">Newest first, 50 per page. COD is payable to the seller at delivery. Prepaid UPI remains disabled pending approvals; What Not? does not collect funds.</p>
-    {resource.loading ? <Loading/> : resource.error ? <ErrorNotice message={resource.error} retry={() => void resource.reload()}/> : resource.data?.length ?
+    {role==='seller'&&<SellerOrderStats/>}<p className={role==='seller'?'seller-muted':'approval-help'}>Newest first, 50 per page. COD is payable to the seller at delivery. Prepaid UPI remains disabled pending approvals; What Not? does not collect funds.</p>
+    {resource.loading ? <Loading/> : resource.error ? <ErrorNotice message={resource.error} retry={() => void resource.reload()}/> : role==='seller'?<SellerOrderList key={offset} rows={resource.data??[]}/>:resource.data?.length ?
       <div className="resource-list">{resource.data.map(order => <article className="panel" key={order.id}>
         <h2>Order #{order.id}</h2><p>{statusLabel(order.status, role)}</p><p>₹{order.total}</p>
         <Link className="text-link" to={`/${role}/orders/${order.id}`}>View order {order.id}</Link>
       </article>)}</div> : <section><EmptyState title="No orders yet" description={role==='buyer'?'There are no orders on this page. Add nearby products to your cart to place an order.':'New customer orders will appear here. Keep your products active and in stock.'}/><Link className="btn btn-primary" to={role==='buyer'?'/buyer':'/seller'}>{role==='buyer'?'Explore nearby products':'Manage products'}</Link></section>}
-    <div className="form-actions"><button className="btn btn-outline" disabled={offset===0||resource.loading} onClick={()=>setOffset(Math.max(0,offset-50))}>Previous orders</button><button className="btn btn-outline" disabled={resource.loading||(resource.data?.length??0)<50} onClick={()=>setOffset(offset+50)}>More orders</button></div>
+    {(role!=='seller'||offset>0||(resource.data?.length??0)>=50)&&<div className="form-actions"><button className="btn btn-outline" disabled={offset===0||resource.loading} onClick={()=>setOffset(Math.max(0,offset-50))}>Previous orders</button><button className="btn btn-outline" disabled={resource.loading||(resource.data?.length??0)<50} onClick={()=>setOffset(offset+50)}>More orders</button></div>}
   </DashboardShell>;
 }
 

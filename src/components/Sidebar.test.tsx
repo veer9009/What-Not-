@@ -11,10 +11,10 @@ it('separates the professional provider workspace and never offers it to buyers 
   const view=render(<MemoryRouter initialEntries={['/seller/professional#services']}><DashboardShell role="seller"><h1>Technical work</h1></DashboardShell></MemoryRouter>);
   const nav=screen.getByRole('navigation',{name:'Workspace navigation'});
   expect(screen.getByText('Professional Dashboard',{selector:'.workspace-label'})).toBeInTheDocument();
-  expect(within(nav).getByRole('link',{name:'Services'})).toHaveAttribute('href','/seller/professional#services');
-  expect(within(nav).getByRole('link',{name:'Services'})).toHaveAttribute('aria-current','location');
-  expect(within(nav).getByRole('link',{name:'Creative Studio'})).toHaveAttribute('href','/seller/creative');
-  expect(within(nav).getByRole('link',{name:'Projects'})).toHaveAttribute('href','/seller/professional#projects');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('href','/seller/services');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('aria-current','page');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('href','/seller/services');
+  expect(within(nav).getByRole('link',{name:'Bookings'})).toHaveAttribute('href','/seller/bookings');
   view.unmount();
   render(<MemoryRouter initialEntries={['/buyer/professional']}><DashboardShell role="buyer"><h1>Technical services</h1></DashboardShell></MemoryRouter>);
   expect(screen.getByRole('link',{name:'Professional Services'})).toHaveAttribute('href','/buyer/professional');
@@ -42,27 +42,24 @@ it('keeps nested buyer routes highlighted and all buyer destinations reachable',
   }
 });
 
-it('separates creative sections from product management and highlights a single hash target',()=>{
+it('keeps legacy service deep links highlighted while each seller section opens a page',()=>{
   render(<MemoryRouter initialEntries={['/seller/creative#enquiries']}><DashboardShell role="seller"><h1>Creative Studio</h1></DashboardShell></MemoryRouter>);
-  expect(screen.getByText('Creative Studio',{selector:'.workspace-label'})).toBeInTheDocument();
   const nav=screen.getByRole('navigation',{name:'Workspace navigation'});
-  for(const [label,hash] of [['Overview',''],['Provider Profile','#provider'],['Services','#services'],['Portfolio','#portfolio'],['Enquiries','#enquiries'],['Quotations','#quotations']]){
-    expect(within(nav).getByRole('link',{name:label})).toHaveAttribute('href',`/seller/creative${hash}`);
-  }
-  expect(within(nav).getByRole('link',{name:'Enquiries'})).toHaveAttribute('aria-current','location');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('aria-current','page');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('href','/seller/services');
+  expect(within(nav).getByRole('link',{name:'Bookings'})).toHaveAttribute('href','/seller/bookings');
+  expect(within(nav).getByRole('link',{name:'Availability'})).toHaveAttribute('href','/seller/availability');
   expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
-  expect(within(nav).getByRole('link',{name:'Seller Studio'})).toHaveAttribute('href','/seller');
-  expect(within(nav).queryByRole('link',{name:'Add product'})).not.toBeInTheDocument();
-  expect(within(nav).queryByRole('link',{name:'Availability'})).not.toBeInTheDocument();
+  expect([...nav.querySelectorAll('a')].every(a=>!a.getAttribute('href')?.includes('#'))).toBe(true);
 });
 
 it('keeps seller products and existing delivery controls reachable without changing logout',()=>{
   render(<MemoryRouter initialEntries={['/seller']}><DashboardShell role="seller"><h1>Seller</h1></DashboardShell></MemoryRouter>);
   const nav=screen.getByRole('navigation',{name:'Workspace navigation'});
-  expect(within(nav).getByRole('link',{name:'Products'})).toHaveAttribute('href','/seller#products');
-  expect(within(nav).getByRole('link',{name:'Shop Profile'})).toHaveAttribute('href','/seller/profile');
+  expect(within(nav).getByRole('link',{name:'Product Business'})).toHaveAttribute('href','/seller/products');
+  expect(within(nav).getByRole('link',{name:'Business Profile'})).toHaveAttribute('href','/seller/profile');
   expect(nav.querySelectorAll('a[href="/seller/profile"]')).toHaveLength(1);
-  expect(within(nav).getByRole('link',{name:'Creative Studio'})).toHaveAttribute('href','/seller/creative');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('href','/seller/services');
   fireEvent.click(screen.getByRole('button',{name:'Log out'}));
   expect(logout).toHaveBeenCalledOnce();
 });
@@ -85,7 +82,7 @@ it('returns to the selected section when its same sidebar link is activated agai
 it('highlights Products when editing an existing product',()=>{
   render(<MemoryRouter initialEntries={['/seller/products/42/edit']}><DashboardShell role="seller"><h1>Edit</h1></DashboardShell></MemoryRouter>);
   const nav=screen.getByRole('navigation',{name:'Workspace navigation'});
-  expect(within(nav).getByRole('link',{name:'Products'})).toHaveAttribute('aria-current','page');
+  expect(within(nav).getByRole('link',{name:'Product Business'})).toHaveAttribute('aria-current','page');
   expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
 });
 

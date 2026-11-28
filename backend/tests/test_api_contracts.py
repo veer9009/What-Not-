@@ -56,7 +56,7 @@ def test_openapi_exposes_contracts_and_documents_placeholders(client):
                     ('/api/v1/auth/password-recovery/verify','post'),
                     ('/api/v1/auth/password-recovery/reset','post')}:
                 assert not operation.get('security')
-            elif (path, method) == ('/api/v1/product-images/{key}', 'get'):
+            elif (path, method) in {('/api/v1/product-images/{key}', 'get'),('/api/v1/business-media/{owner}/{slot}/{key}','get')}:
                 assert operation['security'] == [{'APIKeyQuery': []}]
             else:
                 assert operation['security'] == [{'HTTPBearer': []}]

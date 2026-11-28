@@ -38,6 +38,8 @@ def check_action_limit(session, settings, action, subject):
               'address': (settings.address_daily_limit, 86400),
               'discovery': (settings.discovery_hourly_limit, 3600),
               'image_upload': (settings.image_upload_hourly_limit, 3600),
+              'gst_verify': (20, 3600),
+              'seller_feedback': (10, 3600),
               'auth': (settings.auth_quarter_hour_limit, 900)}
     limit, window = limits[action]
     consume_quota(session.get_bind().engine, f'{action}:{subject}', limit, window)

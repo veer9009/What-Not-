@@ -1,7 +1,7 @@
 import { api, identifier } from './client';
 export interface Provider {id:string;user_id:string;display_name:string;bio:string}
 export type ServiceDomain='CREATIVE'|'PROFESSIONAL';
-export interface ServiceInput {domain?:ServiceDomain;title:string;description:string;category:string;pricing:'FIXED'|'STARTING'|'HOURLY'|'QUOTATION';amount:string|null;currency:'INR';remote:boolean;locality:string|null;portfolio:string[];is_active:boolean}
+export interface ServiceInput {domain?:ServiceDomain;title:string;description:string;category:string;category_description?:string|null;pricing:'FIXED'|'STARTING'|'HOURLY'|'QUOTATION';amount:string|null;currency:'INR';remote:boolean;locality:string|null;portfolio:string[];is_active:boolean}
 export interface CreativeListing extends ServiceInput {id:string;provider_id:string;status:string;rejection_reason:string|null;updated_at?:string;provider_name?:string;provider_verification?:string;review_count?:number;rating_average?:string|null}
 export interface ServiceDashboard {active_services:number;pending_approvals:number;new_enquiries:number;submitted_quotations:number;ongoing_projects:number;completed_projects:number}
 export interface ServiceReview {id:string;engagement_id:string;listing_id:string;rating:number;comment:string;created_at:string}
@@ -12,6 +12,7 @@ export interface Engagement {id:string;rfq_id:string;response_id:string;title:st
 const path=(id:string)=>identifier(id);
 const query=(offset:number,domain:ServiceDomain,filters:ServiceFilters={},limit=50)=>{const params=new URLSearchParams({offset:String(offset),limit:String(limit),domain});if(filters.q)params.set('q',filters.q);if(filters.category)params.set('category',filters.category);if(filters.remote!==undefined)params.set('remote',String(filters.remote));return params.toString();};
 export const creativeApi={
+  archive:(id:string)=>api<CreativeListing>(`/creative/listings/${path(id)}/archive`,{method:'POST'}),
   listings:(offset=0,domain:ServiceDomain='CREATIVE',filters:ServiceFilters={},limit=50)=>api<CreativeListing[]>(`/creative/listings?${query(offset,domain,filters,limit)}`),
   own:(offset=0,domain:ServiceDomain='CREATIVE')=>api<CreativeListing[]>(`/creative/listings/mine?${query(offset,domain)}`),
   dashboard:(domain:ServiceDomain)=>api<ServiceDashboard>(`/creative/dashboard?domain=${domain}`),

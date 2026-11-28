@@ -1,3 +1,6 @@
+import { SellerWallpaperLayer } from './SellerWallpaper';
+import { useSellerBusiness } from '../state/SellerBusinessContext';
+import { sellerNavigation } from './SellerNavigation';
 import { Bell, CalendarDays, ClipboardCheck, Code2, FileText, Heart, HelpCircle, House, HousePlus, Images, LayoutDashboard, LogOut, MapPin, Menu, MessageCircle, MessageSquare, Package, Palette, PlusCircle, ShoppingBasket, ShoppingBag, ShoppingCart, Star, Store, UserRound, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -40,9 +43,11 @@ const publicLinks:NavigationItem[]=[
   {href:'/login',label:'Login',icon:UserRound},
 ];
 function SidebarLinks({items,label}:{items:NavigationItem[];label:string}){
-  const location=useLocation();
+  const original=useLocation();
+  const legacy=/^\/seller\/(creative|professional)(?:\/|$)/.test(original.pathname);
+  const location=legacy?{...original,pathname:'/seller/services',hash:''}:original;
   const exact=items.find(item=>item.href===location.pathname+location.hash);
-  const active=exact??items.filter(item=>item.matchPrefix?location.pathname.startsWith(item.matchPrefix):!item.href.includes('#')&&item.href!=='/'&&(location.pathname===item.href||location.pathname.startsWith(item.href+'/'))).sort((a,b)=>(b.matchPrefix??b.href).length-(a.matchPrefix??a.href).length)[0];
+  const active=exact??items.filter(item=>item.matchPrefix?location.pathname.startsWith(item.matchPrefix):!item.href.includes('#')&&item.href!=='/'&&!(item.href==='/seller'&&location.pathname!=='/seller')&&(location.pathname===item.href||location.pathname.startsWith(item.href+'/'))).sort((a,b)=>(b.matchPrefix??b.href).length-(a.matchPrefix??a.href).length)[0];
   const groups=[...new Set(items.map(item=>item.group??''))];
   return <nav aria-label={label}>{groups.map(group=><div className="sidebar-group" key={group}>{group&&<p className="nav-group-title">{group}</p>}{items.filter(item=>(item.group??'')===group).map(({href,label,icon:Icon})=>{const selected=active?.href===href&&active?.label===label;return <Link key={`${href}:${label}`} to={href} aria-label={label} title={label} aria-current={selected?(exact?.href===href&&href.includes('#')?'location':'page'):undefined} className={selected?'active':undefined}><Icon size={20} aria-hidden="true"/><span className="nav-label">{label}</span>{href==='/buyer/wishlist'&&<WishlistCount/>}</Link>;})}</div>)}</nav>;
 }
@@ -69,6 +74,7 @@ export function RadiusVisual() { return <div className="radius-visual"><span cla
 export function EmptyState({ title='Nothing nearby yet', description='Try widening your radius or clearing a filter.', action }: { title?:string;description?:string;action?:()=>void }) { return <div className="empty"><HelpCircle size={36}/><h3>{title}</h3><p>{description}</p>{action&&<button className="btn btn-outline" onClick={action}>Reset filters</button>}</div>; }
 export function WhatsAppButton() { return <div className="whatsapp"><span>Need help?<small>Chat with us on WhatsApp</small></span><a href={supportUrl()} target="_blank" rel="noreferrer" aria-label="Chat with us on WhatsApp"><MessageCircle/></a></div>; }
 function workspaceLinks(role:'buyer'|'seller'|'admin',creative:boolean,sectionsReady:boolean,professional=false){
+  if(String(role)==='seller')return sellerNavigation();
   const entry=(href:string,label:string,icon:LucideIcon):NavigationItem=>({href,label,icon});
   const studio=professional?'/seller/professional':'/seller/creative';
   const links=role==='buyer'?[
@@ -96,13 +102,14 @@ export function DashboardShell({ role,children,sectionsReady=true }: { role:'buy
   const creative=role==='seller'&&location.pathname==='/seller/creative';
   const professional=role==='seller'&&location.pathname==='/seller/professional';
   const workspaceLabel=professional?'Professional Dashboard':creative?'Creative Studio':role==='seller'?'Seller Studio':`${role} workspace`;
-  const links=workspaceLinks(role,creative,sectionsReady,professional);
+  const business=useSellerBusiness();
+  const links=role==='seller'?sellerNavigation(business.business?.capabilities):workspaceLinks(role,creative,sectionsReady,professional);
   const logout=<button className="btn btn-outline btn-sm logout-button" aria-label="Log out" title="Log out" onClick={()=>{auth.logout();navigate(role==='admin'?'/admin/login':`/login/${role}`,{replace:true});}}><LogOut size={20} aria-hidden="true"/><span className="nav-label">Log out</span></button>;
   // Resolve anchors after asynchronous sections load, without stealing form focus on later renders.
   useSectionTarget(children);
   return <div className={`dash-shell ${role}${creative?' creative-studio':''}`}>
-    {mobile?<><header className="workspace-mobile-header"><Logo/><span className="workspace-context">{workspaceLabel}</span><NotificationBell/></header><MobileNavigation items={links} role={role} creative={creative} professional={professional} accountControls={<><p className="session-identity">{auth.user?.name}</p>{logout}</>}/></>:<aside className="app-sidebar"><Logo light={role==='admin'}/><p className="eyebrow workspace-label">{workspaceLabel}</p><SidebarLinks items={links} label="Workspace navigation"/><NotificationBell/><p className="session-identity">{auth.user?.name}</p>{logout}<Link className="back-home" to="/" aria-label="Back to marketplace" title="Back to marketplace"><House size={20} aria-hidden="true"/><span className="nav-label">Back to marketplace</span></Link></aside>}
-    <main id="main-content" tabIndex={-1}>{children}</main></div>;
+    {mobile?<><header className="workspace-mobile-header"><Logo/><span className="workspace-context">{workspaceLabel}</span><NotificationBell/></header><MobileNavigation items={role==='seller'?links.filter(item=>item.href!=='/seller/notifications'):links} role={role} creative={creative} professional={professional} accountControls={<><p className="session-identity">{auth.user?.name}</p>{logout}</>}/></>:<aside className="app-sidebar"><Logo light={role==='admin'||role==='seller'}/><p className="eyebrow workspace-label">{workspaceLabel}</p><SidebarLinks items={role==='seller'?links.filter(item=>item.href!=='/seller/notifications'):links} label="Workspace navigation"/><NotificationBell navigation={role==='seller'}/>{role==='seller'?<div className="seller-account"><span className="seller-account-avatar" aria-hidden="true">{auth.user?.name?.slice(0,1)}</span><div><p className="session-identity">{auth.user?.name}</p><small>Seller account</small></div>{logout}</div>:<><p className="session-identity">{auth.user?.name}</p>{logout}</>}<Link className="back-home" to="/" aria-label="Back to marketplace" title="Back to marketplace"><House size={20} aria-hidden="true"/><span className="nav-label">Back to marketplace</span></Link></aside>}
+    {role==='seller'&&<SellerWallpaperLayer key={auth.user?.id}/>}<main id="main-content" tabIndex={-1}>{children}</main></div>;
 }
 export function PageTop({ eyebrow,title,action }: { eyebrow:string;title:string;action?:ReactNode }) { return <div className="page-top"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1></div>{action}</div>; }
 export function Metric({ label,value,note }: {label:string;value:string|number;note?:string}) { return <div className="metric"><span>{label}</span><strong>{value}</strong>{note&&<small>{note}</small>}</div>; }

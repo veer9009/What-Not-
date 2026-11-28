@@ -84,6 +84,10 @@ class ProductService:
     def update(self, actor_id: int, product_id: int, data: ProductUpdate):
         data = revalidate_patch(ProductUpdate, data)
         product = self._owned_locked(actor_id, product_id)
+        if product.is_archived:raise InvalidProductTransition('Deleted listings cannot be edited')
+        category=data.category.value if data.category is not None else product.category
+        description=data.category_description if 'category_description' in data.model_fields_set else product.category_description
+        if category=='Other Products' and not description:raise HTTPException(422,'Describe the other product category')
         for key, value in data.model_dump(exclude_unset=True).items():
             if key == 'image_url':
                 set_primary_image(product, value, self.settings)
@@ -97,13 +101,21 @@ class ProductService:
     def set_active(self, actor_id: int, product_id: int, is_active: bool):
         value = TypeAdapter(StrictBool).validate_python(is_active)
         product = self._owned_locked(actor_id, product_id)
+        if product.is_archived:raise InvalidProductTransition('Deleted listings cannot be reactivated')
         product.is_active = value
         return product
 
     @write_operation
     def resubmit(self, actor_id: int, product_id: int):
         product = self._owned_locked(actor_id, product_id)
+        if product.is_archived:raise InvalidProductTransition('Deleted listings cannot be resubmitted')
         if product.status != 'REJECTED':
             raise InvalidProductTransition('Only rejected products can be resubmitted')
         product.status, product.rejection_reason = 'PENDING', None
+        return product
+
+    @write_operation
+    def archive(self,actor_id,product_id):
+        product=self._owned_locked(actor_id,product_id)
+        product.is_active=False;product.is_archived=True
         return product

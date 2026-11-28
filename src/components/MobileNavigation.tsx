@@ -21,7 +21,8 @@ export function useMobileNavigation(){
 type Role='buyer'|'seller'|'admin';
 type Panel='more'|'create'|null;
 export function MobileNavigation({items,role,creative=false,professional=false,accountControls}:{items:NavigationItem[];role?:Role;creative?:boolean;professional?:boolean;accountControls?:ReactNode}){
-  const location=useLocation(),[panel,setPanel]=useState<Panel>(null);
+  const original=useLocation(),[panel,setPanel]=useState<Panel>(null);
+  const location=/^\/seller\/(creative|professional)(?:\/|$)/.test(original.pathname)?{...original,pathname:'/seller/services',hash:''}:original;
   const dialog=useRef<HTMLDialogElement>(null),returnFocus=useRef<HTMLElement|null>(null),restore=useRef(false);
   const exploreHref=role==='buyer'?'/buyer':'/#explore';
   const ordersHref=role==='admin'?'/admin/operations':role?`/${role}/orders`:'/login/buyer';
@@ -74,10 +75,9 @@ export function MobileNavigation({items,role,creative=false,professional=false,a
       <div className="more-heading"><div><p className="eyebrow">{professional?'Professional Dashboard':creative?'Creative Studio':role?`${role} workspace`:'Marketplace'}</p><h2 id="mobile-panel-title">{panel==='more'?'More destinations':'Create something local'}</h2></div><button type="button" className="icon-button" aria-label={panel==='more'?'Close navigation':'Close create'} onClick={close}><X size={22} aria-hidden="true"/></button></div>
       {panel==='more'?<><nav aria-label="More destinations">{destinations.map(({href,label,icon:Icon})=><Link key={`${href}:${label}`} to={href} aria-current={active?.href===href?(href.includes('#')?'location':'page'):undefined} onClick={navigate}><Icon size={20} aria-hidden="true"/><span>{label}</span></Link>)}</nav>{accountControls&&<div className="more-account">{accountControls}</div>}</>:role==='seller'?<><p className="mobile-create-guidance">Choose what you want to offer. Your existing profile and approval requirements still apply.</p><nav aria-label="Creation workflows">{[
         {href:'/seller/products/new',label:'Add product',icon:Package},
-        {href:'/seller/creative#services',label:'Creative service',icon:Palette},
-        {href:'/seller/professional#services',label:'Professional service',icon:Code2},
+        {href:'/seller/services',label:'Add service',icon:Palette},
         {href:'/seller/properties',label:'Property listing',icon:HousePlus},
-      ].map(({href,label,icon:Icon})=><Link key={href} to={href} onClick={navigate}><Icon size={20} aria-hidden="true"/><span>{label}</span></Link>)}</nav></>:role==='admin'?<><p className="mobile-create-guidance">Review listings and manage marketplace operations in your administrator workspace.</p><nav aria-label="Administrator workspace"><Link to="/admin" onClick={navigate}>Open moderation workspace</Link></nav></>:<><p className="mobile-create-guidance">Listings are created through a seller account. Register as a seller or sign in with your seller account to get started.</p><nav aria-label="Seller account options"><Link to="/register?role=seller" onClick={navigate}>Register as a seller</Link><Link to="/login/seller" onClick={navigate}>Sign in as a seller</Link></nav></>}
+      ].filter(item=>item.href==='/seller/products/new'?items.some(link=>link.href==='/seller/products'):item.href==='/seller/services'?items.some(link=>link.href==='/seller/services'):true).map(({href,label,icon:Icon})=><Link key={href} to={href} onClick={navigate}><Icon size={20} aria-hidden="true"/><span>{label}</span></Link>)}</nav></>:role==='admin'?<><p className="mobile-create-guidance">Review listings and manage marketplace operations in your administrator workspace.</p><nav aria-label="Administrator workspace"><Link to="/admin" onClick={navigate}>Open moderation workspace</Link></nav></>:<><p className="mobile-create-guidance">Listings are created through a seller account. Register as a seller or sign in with your seller account to get started.</p><nav aria-label="Seller account options"><Link to="/register?role=seller" onClick={navigate}>Register as a seller</Link><Link to="/login/seller" onClick={navigate}>Sign in as a seller</Link></nav></>}
     </dialog>}
   </>;
 }

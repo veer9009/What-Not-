@@ -21,7 +21,7 @@ class ProductRepository:
             .order_by(Product.id).with_for_update().execution_options(populate_existing=True)))
 
     def for_seller(self, seller_id: int, offset: int, limit: int):
-        return list(self.session.scalars(select(Product).where(Product.seller_id == database_id(seller_id))
+        return list(self.session.scalars(select(Product).where(Product.seller_id == database_id(seller_id),Product.is_archived.is_(False))
             .options(selectinload(Product.images)).order_by(Product.id).offset(offset).limit(limit)))
 
     def pending(self, offset: int, limit: int):

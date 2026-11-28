@@ -83,6 +83,9 @@ class SchemaSelection:
         parser.addoption('--persistence-isolated-schema', action='store_true')
 
 targets=['tests/persistence']
+if '--seller-checks' in sys.argv:
+    targets=['tests/persistence/test_seller_module.py','tests/persistence/test_product_images.py','tests/persistence/test_authorization.py','tests/persistence/test_payments.py','tests/persistence/test_creative.py']
+    sys.argv.remove('--seller-checks')
 if '--all-tests' in sys.argv:
     targets=['tests']
     sys.argv.remove('--all-tests')

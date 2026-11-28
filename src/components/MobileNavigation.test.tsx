@@ -37,7 +37,7 @@ it('keeps seller payments active in Profile and restores focus and body scroll o
   open('seller','/seller/payments');const trigger=primary().getByRole('button',{name:'Profile'});trigger.focus();expect(trigger).toHaveAttribute('aria-current','page');
   const dialog=more();expect(document.body.style.overflow).toBe('hidden');
   expect(within(dialog).getByRole('link',{name:'Payments'})).toHaveAttribute('aria-current','page');
-  expect(within(dialog).getByRole('link',{name:'Creative Studio'})).toHaveAttribute('href','/seller/creative');
+  expect(within(dialog).getByRole('link',{name:'Service Business'})).toHaveAttribute('href','/seller/services');
   expect(within(dialog).getByRole('button',{name:'Log out'})).toBeInTheDocument();
   fireEvent.keyDown(dialog,{key:'Escape'});expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(trigger).toHaveFocus();expect(document.body.style.overflow).toBe('');
 });
@@ -45,15 +45,14 @@ it('marks product creation active and offers separate existing seller creation w
   open('seller','/seller/products/new');expect(primary().getByRole('button',{name:'Create'})).toHaveAttribute('aria-current','page');
   fireEvent.click(primary().getByRole('button',{name:'Create'}));const dialog=screen.getByRole('dialog',{name:'Create something local'});
   expect(within(dialog).getByRole('link',{name:'Add product'})).toHaveAttribute('href','/seller/products/new');
-  expect(within(dialog).getByRole('link',{name:'Creative service'})).toHaveAttribute('href','/seller/creative#services');
-  expect(within(dialog).getByRole('link',{name:'Professional service'})).toHaveAttribute('href','/seller/professional#services');
+  expect(within(dialog).getByRole('link',{name:'Add service'})).toHaveAttribute('href','/seller/services');
   expect(within(dialog).getByRole('link',{name:'Property listing'})).toHaveAttribute('href','/seller/properties');
 });
 it('keeps Creative section destinations active and closes Profile after navigation',()=>{
   open('seller','/seller/creative#services');const dialog=more();
-  expect(within(dialog).getByRole('link',{name:'Services'})).toHaveAttribute('aria-current','location');
-  expect(within(dialog).getByRole('link',{name:'Professional Dashboard'})).toHaveAttribute('href','/seller/professional');
-  fireEvent.click(within(dialog).getByRole('link',{name:'Quotations'}));expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(primary().getByRole('button',{name:'Profile'})).toHaveAttribute('aria-current','location');
+  expect(within(dialog).getByRole('link',{name:'Service Business'})).toHaveAttribute('aria-current','page');
+  expect(within(dialog).getByRole('link',{name:'Bookings'})).toHaveAttribute('href','/seller/bookings');
+  fireEvent.click(within(dialog).getByRole('link',{name:'Messages'}));expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(primary().getByRole('button',{name:'Profile'})).toHaveAttribute('aria-current','page');
 });
 it('contains Profile keyboard focus and does not expose buyer routes to Admin',()=>{
   open('admin','/admin/addresses');expect(primary().getByRole('link',{name:'Orders'})).toHaveAttribute('href','/admin/operations');const dialog=more();

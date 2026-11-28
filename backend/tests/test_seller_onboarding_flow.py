@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.models import Product, ProductImage, SellerProfile, User
+from app.models.seller_business import SellerBusiness
 from app.models.events import AuditEvent
 from app.schemas.discovery import DiscoveryQuery
 from app.schemas.location import Coordinate
@@ -28,10 +29,10 @@ from app.services.sellers import SellerService
 @pytest.fixture
 def onboarding_engine():
     metadata = MetaData()
-    for model in (User, SellerProfile, Product, ProductImage, AuditEvent):
+    for model in (User, SellerProfile, Product, ProductImage, AuditEvent, SellerBusiness):
         table = model.__table__.to_metadata(metadata)
         # SQLite autoincrement requires the literal INTEGER PRIMARY KEY type.
-        table.c.id.type = Integer()
+        if 'id' in table.c:table.c.id.type = Integer()
         for constraint in table.constraints:
             if isinstance(constraint, CheckConstraint) and "::numeric" in str(constraint.sqltext):
                 constraint.sqltext = text(str(constraint.sqltext).replace("::numeric", ""))

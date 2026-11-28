@@ -39,7 +39,7 @@ def test_inclusive_boundary_with_only_arithmetic_tolerance(radius):
 
 
 @pytest.mark.parametrize('distance,radius', [(float('nan'), 1), (float('inf'), 2),
-    (-1, 1), (0, True), (0, 1.0), (0, 4), (0, '1')])
+    (-1, 1), (0, True), (0, 1.0), (0, 51), (0, '1')])
 def test_invalid_distance_or_radius_rejected(distance, radius):
     with pytest.raises(ValueError):
         within_radius(distance, radius)

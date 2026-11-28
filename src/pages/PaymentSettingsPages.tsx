@@ -7,18 +7,22 @@ import { paymentSettingsApi, type SellerPaymentSettings, type PaymentSettingsInp
 import { errorMessage } from '../api/client';
 import { useResource } from '../state/useResource';
 import '../styles/shopping-completion.css';
+import { SellerPaymentTabs } from '../components/SellerPaymentTabs';
 
 const reviewLabels:Record<string,string>={NOT_CONFIGURED:'Not configured',PENDING:'Pending admin review',APPROVED:'Admin reviewed',REJECTED:'Review rejected'};
 export function SellerPaymentSettingsPage(){
+  return <DashboardShell role="seller"><SellerPaymentTabs active="settings"/><SellerPaymentSettingsContent/></DashboardShell>;
+}
+export function SellerPaymentSettingsContent(){
   const resource=useResource(paymentSettingsApi.get);
-  return <DashboardShell role="seller"><PageTop eyebrow="Shop settings" title="Payment settings" action={<Link className="text-link" to="/seller/payments">View payments</Link>}/><p>Choose accepted methods and submit your UPI destination for review. Admin review is not bank verification.</p>
-    {resource.loading?<Loading/>:resource.error?<ErrorNotice message={resource.error} retry={()=>void resource.reload()}/>:resource.data&&<SettingsForm key={resource.data.updated_at} settings={resource.data} reload={resource.reload}/>}</DashboardShell>;
+  return <><PageTop eyebrow="Shop settings" title="Payment settings" action={<Link className="text-link" to="/seller/payments">View payments</Link>}/><p>Payment preferences require review. Approval is not bank verification and does not activate prepaid UPI.</p>
+    {resource.loading?<Loading/>:resource.error?<ErrorNotice message={resource.error} retry={()=>void resource.reload()}/>:resource.data&&<SettingsForm key={resource.data.updated_at} settings={resource.data} reload={resource.reload}/>}</>;
 }
 function SettingsForm({settings,reload}:{settings:SellerPaymentSettings;reload:()=>Promise<unknown>}){
   const [form,setForm]=useState<PaymentSettingsInput>({upi_id:settings.upi_id,account_holder_name:settings.account_holder_name,accept_cod:settings.accept_cod,accept_upi:settings.accept_upi});
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');const pending=useRef(false);
   async function save(event:FormEvent){event.preventDefault();if(pending.current)return;pending.current=true;setBusy(true);setError('');setNotice('');try{await paymentSettingsApi.save({...form,upi_id:form.upi_id?.trim()||null,account_holder_name:form.account_holder_name?.trim()||null});setNotice('Payment settings saved. Changed destinations require a new review.');await reload();}catch(reason){setError(errorMessage(reason));}finally{pending.current=false;setBusy(false);}}
-  return <section className="panel shopping-payment-settings"><p className="payment-review-state"><ShieldCheck size={20} aria-hidden="true"/>{reviewLabels[settings.verification_status]??settings.verification_status}</p>{settings.review_reason&&<p>Review note: {settings.review_reason}</p>}
+  return <section className="panel shopping-payment-settings seller-payment-settings"><p className="payment-review-state"><ShieldCheck size={20} aria-hidden="true"/>{reviewLabels[settings.verification_status]??settings.verification_status}</p>{settings.review_reason&&<p>Review note: {settings.review_reason}</p>}
     {!settings.upi_enabled&&<p role="status" className="payment-feature-notice">{settings.upi_unavailable_reason??'Prepaid UPI is disabled pending policy and destination approval.'}</p>}
     {error&&<ErrorNotice message={error}/>} {notice&&<p role="status">{notice}</p>}
     <form className="product-form" onSubmit={event=>void save(event)}><label>Seller UPI ID<input value={form.upi_id??''} disabled={busy} maxLength={255} autoComplete="off" onChange={e=>setForm({...form,upi_id:e.target.value})}/></label><label>Account holder name<input value={form.account_holder_name??''} disabled={busy} maxLength={120} onChange={e=>setForm({...form,account_holder_name:e.target.value})}/></label>

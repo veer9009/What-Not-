@@ -191,7 +191,7 @@ def test_own_address_workflow_and_order_history_preservation(auth_client, record
 
 @pytest.mark.parametrize('method,path,payload', [
     ('post', '/products', {'name': 'Vase', 'description': 'Vase', 'price': '250.00',
-                         'stock_quantity': 4, 'category': 'Crafts', 'delivery_radius_km': 4}),
+                         'stock_quantity': 4, 'category': 'Crafts', 'delivery_radius_km': 51}),
     ('patch', '/products/1', {'name': None}),
     ('post', '/admin/products/1/reject', {'rejection_reason': '  '}),
     ('patch', '/orders/1/status', {'status': 'PAID'}),

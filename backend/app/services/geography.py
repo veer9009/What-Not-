@@ -25,7 +25,7 @@ def distance_km(latitude_a, longitude_a, latitude_b, longitude_b) -> float:
 
 
 def within_radius(distance: float, radius: int) -> bool:
-    if type(radius) is not int or radius not in (1, 2, 3):
+    if type(radius) is not int or not 1 <= radius <= 50:
         raise ValueError('Invalid delivery radius')
     if isinstance(distance, bool) or not isinstance(distance, (float, int)) or not math.isfinite(distance) or distance < 0:
         raise ValueError('Invalid distance')

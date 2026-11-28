@@ -51,7 +51,7 @@ it('sets up profile, dispatch and explicitly shared discovery in one save, witho
   await profile();
   expect(gps).not.toHaveBeenCalled();
   expect(screen.queryByLabelText('Latitude')).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Shop name'), {target:{value:'Maker'}});
+  fireEvent.change(screen.getByLabelText('Business Name'), {target:{value:'Maker'}});
   fireEvent.change(screen.getByLabelText('Phone'), {target:{value:'100'}});
   fireEvent.click(screen.getByRole('button', {name:'Use Current Location'}));
   await screen.findByText(/Shop location selected/i);
@@ -90,7 +90,7 @@ it('clears draft confirmations when the selected shop location changes', async (
 
 it('retries partial first-time setup without creating another shop or confirming dispatch again', async () => {
   current = null; await profile();
-  fireEvent.change(screen.getByLabelText('Shop name'), {target:{value:'Maker'}});
+  fireEvent.change(screen.getByLabelText('Business Name'), {target:{value:'Maker'}});
   fireEvent.change(screen.getByLabelText('Phone'), {target:{value:'100'}});
   vi.stubGlobal('navigator',{geolocation:{getCurrentPosition:(success:PositionCallback)=>success({coords:{latitude:19,longitude:72,accuracy:10}} as GeolocationPosition)}});
   fireEvent.click(screen.getByRole('button',{name:'Use Current Location'}));
@@ -103,7 +103,7 @@ it('retries partial first-time setup without creating another shop or confirming
 
 it('keeps saved confirmation and public consent for an ordinary profile edit', async () => {
   await profile();
-  fireEvent.change(screen.getByLabelText('Shop name'), {target:{value:'New shop name'}});
+  fireEvent.change(screen.getByLabelText('Business Name'), {target:{value:'New shop name'}});
   submit(); await waitFor(() => expect(sellersApi.update).toHaveBeenCalledOnce());
   expect(setDispatchLocation).not.toHaveBeenCalled(); expect(setPublicDiscovery).not.toHaveBeenCalled();
 });
@@ -145,7 +145,7 @@ it('counts only approved active stocked listings after complete location setup',
 
 it('creates multiple products using one saved shop configuration without location prompts or writes', async () => {
   const create = vi.spyOn(productsApi,'create').mockResolvedValue(product);
-  render(<MemoryRouter initialEntries={['/seller']}><Routes><Route path="/seller" element={<SellerDashboard/>}/><Route path="/seller/products/new" element={<ProductFormPage/>}/></Routes></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/seller']}><Routes><Route path="/seller" element={<SellerDashboard/>}/><Route path="/seller/products" element={<SellerDashboard/>}/><Route path="/seller/products/new" element={<ProductFormPage/>}/></Routes></MemoryRouter>);
   function page() {
     const main=document.getElementById('main-content')!;
     expect(main).toHaveRole('main');

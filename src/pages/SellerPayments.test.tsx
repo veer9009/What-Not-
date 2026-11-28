@@ -11,7 +11,7 @@ vi.mock('../api/payments',()=>({paymentsApi:{summary:vi.fn(),list:vi.fn(),metric
 const record:PaymentRecord={order_id:'9007199254740993',seller_id:'2',seller_name:'Local maker',amount:'549.00',currency:'INR',order_status:'ACCEPTED',order_date:'2026-11-24T00:00:00Z',method:'UPI',status:'PENDING',reference:'REF-'+ 'A'.repeat(96),reported_at:null,confirmed_at:null,can_select_method:false,can_report:false,can_confirm:true};
 beforeEach(()=>{vi.mocked(paymentsApi.summary).mockResolvedValue({currency:'INR',order_value:'10000.00',confirmed_collections:'5000.00',pending_cod_collections:'3000.00',upi_awaiting_verification:'2000.00',platform_revenue:'0.00',scope:'ALL_OWNED_ORDERS'});vi.mocked(paymentsApi.list).mockResolvedValue({items:[record],has_more:false});});
 afterEach(()=>{vi.clearAllMocks();vi.unstubAllGlobals();});
-function open(){render(<MemoryRouter><PaymentsPage/></MemoryRouter>);}
+function open(){render(<MemoryRouter initialEntries={['/seller/payments?tab=history']}><PaymentsPage/></MemoryRouter>);}
 function summary(){return screen.getByRole('region',{name:'Payment summary on this page'});}
 function unavailable(){expect(within(summary()).getAllByText('Unavailable')).toHaveLength(3);expect(within(summary()).queryByText(/INR/)).not.toBeInTheDocument();}
 
@@ -27,7 +27,7 @@ it('keeps summary cards and record structure visible during initial loading',()=
 it('shows a successful empty page as zero and explains the next action',async()=>{
   vi.mocked(paymentsApi.list).mockResolvedValue({items:[],has_more:false});open();
   await screen.findByRole('heading',{name:'No payment records on this page'});
-  expect(within(summary()).getAllByText('INR 0.00')).toHaveLength(3);
+  expect(within(summary()).getAllByText('₹0.00')).toHaveLength(3);
   expect(screen.getByRole('link',{name:'View orders'})).toHaveAttribute('href','/seller/orders');
   expect(screen.queryByRole('button',{name:'Review collection'})).not.toBeInTheDocument();
 });
@@ -40,7 +40,7 @@ it.each([503,401])('preserves unavailable summaries and a working Retry after HT
   fireEvent.click(screen.getByRole('button',{name:'Retry'}));
   await screen.findByRole('table',{name:'Payment records'});
   expect(paymentsApi.list).toHaveBeenCalledTimes(2);
-  expect(within(summary()).getAllByText('INR 549.00')).toHaveLength(2);
+  expect(within(summary()).getAllByText('₹549.00')).toHaveLength(2);
 });
 
 it('withholds previously loaded totals throughout refresh and after refresh failure',async()=>{
@@ -82,7 +82,7 @@ it('renders one mobile record/action variant and preserves receipt review focus'
 it('never labels previous page financial values with the newly requested page number',async()=>{
   vi.mocked(paymentsApi.list).mockImplementation(offset=>offset?new Promise(()=>{}):Promise.resolve({items:[record],has_more:true}));
   const staleCommits:string[]=[];
-  render(<MemoryRouter><Profiler id="payments" onRender={()=>{
+  render(<MemoryRouter initialEntries={['/seller/payments?tab=history']}><Profiler id="payments" onRender={()=>{
     const page=document.querySelector('[aria-label="Payments pages"]')?.textContent??'';
     const totals=document.querySelector('[aria-label="Payment summary on this page"]')?.textContent??'';
     if(page.includes('Page 2')&&totals.includes('549.00'))staleCommits.push(totals);
@@ -103,12 +103,12 @@ it('gives desktop receipt review the full record width instead of the narrow act
 it('filters only loaded records by method without changing loaded-page financial totals',async()=>{
   vi.mocked(paymentsApi.list).mockResolvedValue({items:[{...record,order_id:'1',amount:'250.00',method:'COD'},{...record,order_id:'2',amount:'125.00',method:'UPI',status:'BUYER_REPORTED'}],has_more:true});
   open();await screen.findByRole('table',{name:'Payment records'});
-  expect(within(summary()).getAllByText('INR 375.00')).toHaveLength(2);
+  expect(within(summary()).getAllByText('₹375.00')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button',{name:'COD'}));
   expect(screen.getByRole('heading',{name:'Order #1'})).toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Order #2'})).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'COD'})).toHaveAttribute('aria-pressed','true');
-  expect(within(summary()).getAllByText('INR 375.00')).toHaveLength(2);
+  expect(within(summary()).getAllByText('₹375.00')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button',{name:'UPI'}));
   expect(screen.getByRole('heading',{name:'Order #2'})).toBeInTheDocument();
   expect(screen.getByText('Payment reported')).toBeInTheDocument();
@@ -124,11 +124,11 @@ it('provides a useful empty method filter and resets to all loaded payments',asy
   expect(screen.getByRole('heading',{name:'No COD records on this page'})).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Show all payments'}));
   expect(screen.getByRole('heading',{name:'Order #9007199254740993'})).toBeInTheDocument();
-  expect(within(summary()).getAllByText('INR 549.00')).toHaveLength(2);
+  expect(within(summary()).getAllByText('₹549.00')).toHaveLength(2);
 });
 it('shows server account totals separately from the loaded page and refreshes both',async()=>{
- open();const account=await screen.findByRole('region',{name:'All owned orders payment summary'});await within(account).findByText('INR 10000.00');expect(within(account).getByText('INR 5000.00')).toBeInTheDocument();expect(within(account).getByText('INR 3000.00')).toBeInTheDocument();expect(within(account).getByText('INR 2000.00')).toBeInTheDocument();expect(within(account).getByText('INR 0.00')).toBeInTheDocument();
- expect(within(summary()).getAllByText('INR 549.00')).toHaveLength(2);const calls=vi.mocked(paymentsApi.summary).mock.calls.length;fireEvent.click(screen.getByRole('button',{name:'Refresh payments'}));await waitFor(()=>expect(paymentsApi.summary).toHaveBeenCalledTimes(calls+1));
+ open();const account=await screen.findByRole('region',{name:'All owned orders payment summary'});await within(account).findByText('₹10,000.00');expect(within(account).getByText('₹5,000.00')).toBeInTheDocument();expect(within(account).getByText('₹3,000.00')).toBeInTheDocument();expect(within(account).getByText('₹2,000.00')).toBeInTheDocument();expect(within(account).getByText('₹0.00')).toBeInTheDocument();
+ expect(within(summary()).getAllByText('₹549.00')).toHaveLength(2);const calls=vi.mocked(paymentsApi.summary).mock.calls.length;fireEvent.click(screen.getByRole('button',{name:'Refresh payments'}));await waitFor(()=>expect(paymentsApi.summary).toHaveBeenCalledTimes(calls+1));
 });
 it('filters pending COD, awaiting UPI verification and confirmed records on this page',async()=>{
  vi.mocked(paymentsApi.list).mockResolvedValue({items:[{...record,order_id:'1',method:'COD'},{...record,order_id:'2',status:'BUYER_REPORTED'},{...record,order_id:'3',status:'SELLER_CONFIRMED',can_confirm:false},{...record,order_id:'4',method:'COD',order_status:'CANCELLED'}],has_more:false});open();await screen.findByRole('table',{name:'Payment records'});

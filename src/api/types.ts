@@ -5,8 +5,8 @@ export interface TokenResponse { access_token: string; token_type: 'bearer'; exp
 export interface Registration { name: string; email: string; phone: string; password: string; role: 'BUYER' | 'SELLER' }
 export interface ShopInput { shop_name: string; description: string | null; phone: string; latitude: string; longitude: string }
 export interface Shop extends ShopInput { id: Id; user_id: Id; is_verified: boolean; dispatch_location_confirmed_at: string | null;public_discovery_latitude?:string|null;public_discovery_longitude?:string|null;public_discovery_confirmed_at?:string|null;public_discovery_consent_version?:string|null }
-export type Category = 'Handmade' | 'Home Decor' | 'Gifts' | 'Fashion' | 'Jewellery' | 'Crafts';
-export interface ProductInput { name: string; description: string; price: string; stock_quantity: number; category: Category; delivery_radius_km: 1 | 2 | 3; image_url: string | null }
+export type Category = 'Handmade Crafts' | 'Fashion and Accessories' | 'Stationery and Gifts' | 'Other Products' | 'Handmade' | 'Home Decor' | 'Gifts' | 'Fashion' | 'Jewellery' | 'Crafts';
+export interface ProductInput { name: string; description: string; price: string; stock_quantity: number; category: Category; category_description?:string|null; delivery_radius_km: number; image_url: string | null }
 export interface ProductImage { id: Id; image_url: string; is_primary: boolean; sort_order: number }
 export interface Product extends ProductInput { id: Id; seller_id: Id; status: 'PENDING' | 'APPROVED' | 'REJECTED'; rejection_reason: string | null; is_active: boolean;updated_at?:string|null; images?: ProductImage[] }
 export interface AddressInput { label: string; address_line1: string; address_line2: string | null; city: string; state: string; pincode: string; latitude: string; longitude: string; is_default: boolean }

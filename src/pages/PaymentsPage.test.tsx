@@ -11,7 +11,7 @@ vi.mock('../api/payments',()=>({paymentsApi:{list:vi.fn(),metrics:vi.fn(),method
 const record:PaymentRecord={order_id:'9007199254740993',seller_id:'2',seller_name:'Local maker',amount:'549.00',currency:'INR',order_status:'ACCEPTED',order_date:'2026-11-24T00:00:00Z',method:null,status:'NOT_RECORDED',reference:null,reported_at:null,confirmed_at:null,can_select_method:true,can_report:false,can_confirm:false};
 beforeEach(()=>{account.role='BUYER';vi.mocked(paymentsApi.list).mockResolvedValue({items:[record],has_more:false});vi.mocked(paymentsApi.instructions).mockResolvedValue({available:false,reason:'Prepaid UPI is disabled.',upi_id:null,account_holder_name:null,amount:record.amount,currency:'INR',upi_uri:null,verification_label:null});vi.mocked(paymentsApi.summary).mockResolvedValue({currency:'INR',order_value:'549.00',confirmed_collections:'0.00',pending_cod_collections:'549.00',upi_awaiting_verification:'0.00',platform_revenue:'0.00',scope:'ALL_OWNED_ORDERS'});});
 afterEach(()=>vi.clearAllMocks());
-function open(){render(<MemoryRouter><PaymentsPage/></MemoryRouter>);}
+function open(){render(<MemoryRouter initialEntries={["/seller/payments?tab=history"]}><PaymentsPage/></MemoryRouter>);}
 
 it.each(['BUYER','ADMIN'])('never commits previous-page records under the next page label for %s',async role=>{
   account.role=role;
@@ -137,8 +137,8 @@ it('labels seller totals as the loaded page and keeps gross collections separate
   vi.mocked(paymentsApi.list).mockResolvedValue({items:[{...record,method:'COD',status:'PENDING',can_select_method:false},{...record,order_id:'2',amount:'0.10',method:'UPI',status:'SELLER_CONFIRMED',can_select_method:false}],has_more:true});
   open();const summary=await screen.findByRole('region',{name:'Payment summary on this page'});
   expect(within(summary).getByRole('heading',{name:'On this page'})).toBeInTheDocument();
-  expect(within(summary).getByText('INR 549.10')).toBeInTheDocument();
-  expect(within(summary).getByText('INR 0.10')).toBeInTheDocument();
+  expect(within(summary).getByText('₹549.10')).toBeInTheDocument();
+  expect(within(summary).getByText('₹0.10')).toBeInTheDocument();
   expect(within(summary).getByText(/not your full account/)).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Next page'})).toBeEnabled();
 });

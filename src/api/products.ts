@@ -1,6 +1,7 @@
 import { api, identifier, uploadBinary } from './client';
 import type { Id, Product, ProductInput, ProductImage } from './types';
 export const productsApi = {
+  archive: (id:Id)=>api<Product>(`/products/${identifier(id)}/archive`,{method:'POST'}),
   images: (id: Id, signal?: AbortSignal) => api<ProductImage[]>(`/products/${identifier(id)}/images`, { signal }),
   uploadImage: (id: Id, file: File, progress?: (percent: number) => void, signal?: AbortSignal) => uploadBinary<Product>(`/products/${identifier(id)}/images`, file, progress, signal),
   replaceImage: (id: Id, imageId: Id, file: File, progress?: (percent: number) => void, signal?: AbortSignal) => uploadBinary<Product>(`/products/${identifier(id)}/images/${identifier(imageId)}/replace`, file, progress, signal),

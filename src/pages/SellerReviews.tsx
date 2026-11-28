@@ -1,0 +1,12 @@
+import { useState } from 'react';
+import { Star,MessageSquare,Package,Palette } from 'lucide-react';
+import { sellerBusinessApi } from '../api/sellerBusiness';
+import { useResource } from '../state/useResource';
+import { DashboardShell,PageTop } from '../components/Shared';
+import { ErrorNotice,Loading } from '../components/ApiStates';
+import { SellerEmpty,SellerFilters,SellerStars } from '../components/SellerUI';
+const filters=[{value:'ALL',label:'All reviews'},{value:'PRODUCT',label:'Products'},{value:'SERVICE',label:'Services'}];
+export function SellerReviews(){
+ const resource=useResource(sellerBusinessApi.reviews);const [kind,setKind]=useState('ALL');const items=resource.data?.items.filter(r=>kind==='ALL'||r.kind===kind)??[];
+ return <DashboardShell role="seller"><PageTop eyebrow="Customer feedback" title="Ratings and Reviews"/>{resource.loading?<Loading/>:resource.error?<ErrorNotice message={resource.error} retry={()=>void resource.reload()}/>:resource.data&&<><section className="panel seller-review-summary"><span className="seller-empty-icon"><Star size={26} aria-hidden="true"/></span><div><h2>{resource.data.count&&resource.data.average?`${resource.data.average} / 5`:'No ratings yet'}</h2>{resource.data.count>0&&resource.data.average&&<SellerStars rating={Number(resource.data.average)}/>}<p>{resource.data.count} verified completed-transaction reviews</p></div></section><div className="seller-toolbar"><h2>Customer reviews</h2><SellerFilters label="Review type" value={kind} options={filters} onChange={setKind}/></div><div className="seller-review-list">{items.map(r=>{const Icon=r.kind==='PRODUCT'?Package:Palette;return <article className="seller-review-card" key={`${r.kind}:${r.id}`}><header><span className="seller-review-kind"><Icon size={15} aria-hidden="true"/>{r.kind==='PRODUCT'?'Product':'Service'}</span><time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'})}</time></header><h3>{r.title}</h3><SellerStars rating={r.rating}/><p>{r.text}</p></article>;})}</div>{!items.length&&<SellerEmpty icon={MessageSquare} title={resource.data.count?'No matching reviews':'Your feedback starts here'}>{resource.data.count?'No reviews of this type in the loaded reviews.':'Reviews appear after customers complete eligible transactions and submit feedback.'}</SellerEmpty>}{resource.data.count>100&&<p className="seller-muted">Showing the 100 most recent reviews. Rating and count include all eligible reviews.</p>}</>}</DashboardShell>;
+}

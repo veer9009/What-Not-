@@ -48,16 +48,20 @@ class DiscoveryService:
         except ValueError:
             # Invalid legacy public points are excluded, never fabricated.
             return None
-        if not within_radius(public_distance, radius_km) or not within_radius(public_distance, product.delivery_radius_km):
+        from app.models.seller_business import SellerBusiness
+        from app.services.seller_business import BusinessService
+        business=self.session.get(SellerBusiness,seller.user_id) if self.session is not None else None
+        national=bool(business and business.details.get('visibility')=='NATIONWIDE' and BusinessService.nationwide_eligible(business))
+        if not national and (not within_radius(public_distance, radius_km) or not within_radius(public_distance, product.delivery_radius_km)):
             return None
         latitude, longitude = locality_center(seller.latitude, seller.longitude)
         distance = distance_km(location.latitude, location.longitude, latitude, longitude)
         # 0.8 km bounds the displacement to the cell centre at the equator.
         # Discovery is a locality candidate list; checkout alone confirms delivery.
-        if distance > product.delivery_radius_km + .8:
+        if not national and distance > product.delivery_radius_km + .8:
             return None
         return BuyerProduct(id=product.id, seller_id=product.seller_id, name=product.name, description=product.description,
-            price=product.price, stock_quantity=product.stock_quantity, category=product.category,
+            price=product.price, stock_quantity=product.stock_quantity, category=product.category,category_description=getattr(product,"category_description",None),
             delivery_radius_km=product.delivery_radius_km,
             image_url=safe_product_image_url(next((i.image_url for i in product.images if i.is_primary), None), self.settings),
             shop_name=seller.shop_name, is_verified=seller.is_verified)

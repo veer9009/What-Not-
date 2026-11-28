@@ -19,6 +19,19 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     prepaid_upi_enabled: bool = False
     approved_refund_policy_reference: str | None = None
+    gst_provider: Literal['disabled','http','test'] = 'disabled'
+    gst_api_url: str | None = None
+    gst_api_key: SecretStr | None = None
+
+    @model_validator(mode='after')
+    def gst_configuration(self):
+        if self.gst_provider=='test' and self.environment!='test':
+            raise ValueError('Simulated GST is restricted to isolated test environments')
+        if self.gst_api_url:
+            url=urlsplit(self.gst_api_url)
+            if url.scheme!='https' or not url.hostname or url.username or url.password or url.query or url.fragment:
+                raise ValueError('GST provider requires an explicit HTTPS URL without credentials or query parameters')
+        return self
     image_storage: Literal['local', 's3'] = 'local'
     image_local_directory: Path = Path(__file__).resolve().parents[2] / '.private-product-images'
     image_s3_bucket: str | None = None

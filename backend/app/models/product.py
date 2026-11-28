@@ -18,7 +18,7 @@ class Product(IdMixin, TimestampMixin, Base):
         UniqueConstraint("id", "seller_id", name="uq_products_id_seller_id"),
         CheckConstraint("price >= 0 AND price != 'NaN'::numeric", name="price"),
         CheckConstraint("stock_quantity >= 0", name="stock_quantity"),
-        CheckConstraint("delivery_radius_km IN (1,2,3)", name="delivery_radius_km"),
+        CheckConstraint("delivery_radius_km BETWEEN 1 AND 50", name="delivery_radius_km"),
         CheckConstraint("status IN ('PENDING','APPROVED','REJECTED')", name="status"),
     )
 
@@ -28,6 +28,8 @@ class Product(IdMixin, TimestampMixin, Base):
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     stock_quantity: Mapped[int]
     category: Mapped[str] = mapped_column(String(80))
+    category_description: Mapped[str | None] = mapped_column(String(1000))
+    is_archived: Mapped[bool] = mapped_column(server_default='false')
     delivery_radius_km: Mapped[int]
     status: Mapped[str] = mapped_column(String(10), server_default="PENDING")
     rejection_reason: Mapped[str | None] = mapped_column(Text)

@@ -11,6 +11,8 @@ it('uses accessible grouped property forms and readable public/private guidance'
   vi.spyOn(propertiesApi,'profile').mockResolvedValue({display_name:'Owner',capacity:'OWNER',share_contact:false});
   const {container}=render(<MemoryRouter><PropertyManagePage/></MemoryRouter>);
   await screen.findByLabelText('Public display name');
+  await userEvent.click(screen.getByText('Property profile',{selector:'summary'}));
+  await userEvent.click(screen.getByText('Add Property',{selector:'summary'}));
   expect(screen.getByRole('form',{name:'Property profile'})).toHaveClass('product-form');
   expect(screen.getByRole('form',{name:'Create sale listing'}).querySelector('.form-grid')).toBeInTheDocument();
   expect(screen.getByLabelText('Description').tagName).toBe('TEXTAREA');
@@ -26,6 +28,8 @@ it('submits public listing fields and the separate private address for moderatio
   vi.spyOn(propertiesApi,'profile').mockResolvedValue({display_name:'Owner',capacity:'OWNER',share_contact:false});
   const create=vi.spyOn(propertiesApi,'create').mockResolvedValue({} as never);
   render(<MemoryRouter><PropertyManagePage/></MemoryRouter>);
+  await screen.findByText('Add Property',{selector:'summary'});
+  await user.click(screen.getByText('Add Property',{selector:'summary'}));
   const title=await screen.findByLabelText('Title');
   const form=title.closest('form')!;
   expect(form).toHaveAccessibleName('Create sale listing');
@@ -45,6 +49,8 @@ it('shows the saved phone-sharing preference and lets its owner withdraw it',asy
   vi.spyOn(propertiesApi,'profile').mockImplementation(async()=>({id:'7',user_id:'2',...saved}));
   const save=vi.spyOn(propertiesApi,'saveProfile').mockImplementation(async value=>{saved={...saved,...value};return saved;});
   render(<MemoryRouter><PropertyManagePage/></MemoryRouter>);
+  await screen.findByText('Property profile',{selector:'summary'});
+  await userEvent.click(screen.getByText('Property profile',{selector:'summary'}));
   const sharing=await screen.findByRole('checkbox',{name:/Share account phone/});
   await waitFor(()=>expect(sharing).toBeChecked());
   expect(screen.getByLabelText('Public display name')).toHaveValue('Owner');

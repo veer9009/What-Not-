@@ -7,7 +7,7 @@ from .common import ContractModel, DatabaseId, MAX_INTEGER, Name, Price
 
 Description = Annotated[str, Field(min_length=1, max_length=5000)]
 Stock = Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
-DeliveryRadius = Literal[1, 2, 3]
+DeliveryRadius = Annotated[int, Field(strict=True, ge=1, le=50)]
 RejectionReason = Annotated[str, Field(min_length=1, max_length=2000)]
 
 
@@ -27,6 +27,10 @@ class ProductStatus(str, Enum):
 
 
 class ProductCategory(str, Enum):
+    HANDMADE_CRAFTS = 'Handmade Crafts'
+    FASHION_ACCESSORIES = 'Fashion and Accessories'
+    STATIONERY_GIFTS = 'Stationery and Gifts'
+    OTHER_PRODUCTS = 'Other Products'
     HANDMADE = "Handmade"
     HOME_DECOR = "Home Decor"
     GIFTS = "Gifts"
@@ -43,8 +47,15 @@ class ProductCreate(ContractModel):
     price: Price
     stock_quantity: Stock
     category: ProductCategory
+    category_description: Annotated[str, Field(min_length=1,max_length=1000)] | None = None
     delivery_radius_km: DeliveryRadius
     image_url: ImageURL | None = None
+
+    @model_validator(mode='after')
+    def custom_category(self):
+        if self.category == ProductCategory.OTHER_PRODUCTS and not self.category_description:
+            raise ValueError('Describe the other product category')
+        return self
 
     @model_validator(mode="before")
     @classmethod
@@ -63,6 +74,7 @@ class ProductUpdate(ContractModel):
     price: Price | None = None
     stock_quantity: Stock | None = None
     category: ProductCategory | None = None
+    category_description: Annotated[str, Field(min_length=1,max_length=1000)] | None = None
     delivery_radius_km: DeliveryRadius | None = None
     image_url: ImageURL | None = None
 

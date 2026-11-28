@@ -33,7 +33,7 @@ def product_response(product, settings=None):
     primary = next((image.image_url for image in images if image.is_primary), None)
     return ProductResponse(id=product.id, seller_id=product.seller_id, name=product.name,
         description=product.description, price=product.price, stock_quantity=product.stock_quantity,
-        category=product.category, delivery_radius_km=product.delivery_radius_km,
+        category=product.category, category_description=getattr(product,'category_description',None), delivery_radius_km=product.delivery_radius_km,
         image_url=primary, status=product.status, rejection_reason=product.rejection_reason,
         images=images,
         is_active=product.is_active,updated_at=product.updated_at)

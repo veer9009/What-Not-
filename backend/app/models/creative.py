@@ -29,6 +29,8 @@ class CreativeListing(IdMixin, TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(40))
+    category_description: Mapped[str | None] = mapped_column(String(1000))
+    is_archived: Mapped[bool] = mapped_column(Boolean,server_default='false')
     pricing: Mapped[str] = mapped_column(String(12))
     amount: Mapped[Decimal | None] = mapped_column(Numeric(12,2))
     currency: Mapped[str] = mapped_column(String(3), default='INR')

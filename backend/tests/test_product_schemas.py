@@ -19,14 +19,14 @@ def response_data(**changes):
     return {**data, **changes}
 
 
-@pytest.mark.parametrize("radius", [1, 2, 3])
+@pytest.mark.parametrize("radius", [1, 2, 3, 50])
 def test_allowed_delivery_radius(radius):
     data = product_data()
     data["delivery_radius_km"] = radius
     assert ProductCreate(**data).delivery_radius_km == radius
 
 
-@pytest.mark.parametrize("radius", [0, 4, -1, 1.5, True, "2"])
+@pytest.mark.parametrize("radius", [0, 51, -1, 1.5, True, "2"])
 def test_invalid_delivery_radius(radius):
     data = product_data()
     data["delivery_radius_km"] = radius

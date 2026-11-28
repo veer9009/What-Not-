@@ -82,6 +82,7 @@ class CreativeService:
         listing, _ = self._listing(id, True)
         if listing.provider_id != provider.id: raise OwnershipError('Not your listing')
         if listing.domain != data.domain: raise PersistenceConflict('Listing domain cannot be changed')
+        if listing.is_archived: raise PersistenceConflict('Deleted services cannot be edited')
         if listing.status == 'TAKEN_DOWN': raise PersistenceConflict('Admin takedown requires admin review')
         for key, value in data.model_dump(mode='json').items(): setattr(listing, key, value)
         listing.status, listing.rejection_reason = 'PENDING', None
@@ -92,6 +93,7 @@ class CreativeService:
         provider = self._provider(actor, True)
         listing, _ = self._listing(id, True)
         if listing.provider_id != provider.id: raise OwnershipError('Not your listing')
+        if listing.is_archived: raise PersistenceConflict('Deleted services cannot be resubmitted')
         if listing.status != 'REJECTED': raise PersistenceConflict('Only rejected listings can be resubmitted')
         listing.status, listing.rejection_reason = 'PENDING', None
         return listing
@@ -126,7 +128,7 @@ class CreativeService:
     def own_listings(self, actor, *, domain='CREATIVE', q=None, category=None, remote=None, offset=0, limit=50):
         offset, limit = pagination(offset, limit)
         provider = self.provider(actor)
-        query = select(CreativeListing).where(CreativeListing.provider_id == provider.id) if provider else None
+        query = select(CreativeListing).where(CreativeListing.provider_id == provider.id, CreativeListing.is_archived.is_(False)) if provider else None
         return [] if query is None else list(self.session.scalars(self._listing_filters(query, domain, q, category, remote).order_by(CreativeListing.id.desc()).offset(offset).limit(limit)))
 
     def admin_listings(self, actor, *, domain='CREATIVE', q=None, category=None, remote=None, offset=0, limit=50):
@@ -293,3 +295,11 @@ class CreativeService:
         review = CreativeReview(engagement_id=id, buyer_id=actor, **data.model_dump())
         self.session.add(review)
         return review
+
+    @write_operation
+    def archive(self,actor,id):
+        provider=self._provider(actor,True)
+        listing,_=self._listing(id,True)
+        if listing.provider_id!=provider.id:raise OwnershipError('Not your listing')
+        listing.is_active=False;listing.is_archived=True
+        return listing

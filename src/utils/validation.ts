@@ -1,6 +1,6 @@
 import type { Category } from '../types';
 
-export interface ProductInput { name: string; description: string; category: Category; price: number | string; stock: number | string; seller: string; radius: 1 | 2 | 3 }
+export interface ProductInput { name: string; description: string; category: Category; price: number | string; stock: number | string; seller: string; radius: number }
 // Legacy sample reducer validation; real seller forms use the unchanged API contract.
 export function validateProduct(value: ProductInput) {
   const errors: Record<string, string> = {};

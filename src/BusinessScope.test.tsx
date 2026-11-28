@@ -105,7 +105,7 @@ describe('What Not? business scope', () => {
     expect(screen.getByText(/Use the property and Creative Services workspaces/)).toBeInTheDocument();
     const categories = screen.getByRole('combobox');
     expect(within(categories).getAllByRole('option').map(option => (option as HTMLOptionElement).value))
-      .toEqual(['Handmade', 'Home Decor', 'Gifts', 'Fashion', 'Jewellery', 'Crafts']);
+      .toEqual(['Handmade Crafts','Home Decor','Fashion and Accessories','Stationery and Gifts','Other Products','Handmade','Gifts','Fashion','Jewellery','Crafts']);
     expect(within(categories).queryByRole('option', { name: 'Homemade Food' })).not.toBeInTheDocument();
     expect(within(categories).queryByRole('option', { name: 'Real Estate' })).not.toBeInTheDocument();
     expect(within(categories).queryByRole('option', { name: 'Creative Services' })).not.toBeInTheDocument();

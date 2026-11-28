@@ -1,3 +1,4 @@
+import { sellerMoney } from '../utils/sellerMoney';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Banknote, CheckCircle, Clock, FileText, RefreshCw, Wallet } from 'lucide-react';
@@ -12,7 +13,7 @@ import '../styles/seller-payments.css';
 
 export type PaymentAction=(operation:()=>Promise<unknown>,orderId:string)=>Promise<boolean>;
 const labels=paymentStatusLabels;
-const money=(value:string)=>`INR ${value}`;
+const money=sellerMoney;
 const date=(value:string|null)=>value?new Date(value).toLocaleString():'Not recorded';
 type Props={rows:PaymentRecord[]|null;loading:boolean;loadError:string;actionError:string;notice:string;busy:boolean;offset:number;hasMore:boolean;refresh:()=>void;changePage:(offset:number)=>void;act:PaymentAction};
 type StatusFilter='ALL'|'COD_PENDING'|'UPI_PENDING'|'CONFIRMED';
@@ -60,7 +61,7 @@ export function SellerPayments({rows,loading,loadError,actionError,notice,busy,o
       {actionError&&<p className="seller-payment-error" role="alert">{actionError}</p>}
       {notice&&<p className="success-note" role="status">{notice}</p>}
       {loading?<p className="seller-payment-state" role="status">Loading payment records…</p>:loadError?<div className="seller-payment-state seller-payment-error" role="alert"><p>{loadError}</p><button className="btn btn-outline" onClick={refresh}>Retry</button></div>:filtered.length?mobile?<div className="seller-payment-card-list">{filtered.map(row=><SellerRecord key={row.order_id} row={row} mobile busy={busy} act={act}/>)}</div>:<table className="seller-payment-table" aria-label="Payment records"><thead><tr>{['Order','Amount','Method','Recorded status','Order date','Actions'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{filtered.map(row=><SellerRecord key={row.order_id} row={row} mobile={false} busy={busy} act={act}/>)}</tbody></table>:rows?.length&&statusFilter!=='ALL'?<div className="seller-payment-state"><h3>No matching payment records on this page</h3><p>Choose another status or reset the filters to see all loaded records.</p><button className="btn btn-outline" onClick={()=>{setFilter('ALL');setStatusFilter('ALL');}}>Show all payments</button></div>:rows?.length&&filter!=='ALL'?<div className="seller-payment-state"><h3>No {filter} records on this page</h3><p>Other methods may be present in the loaded records.</p><button className="btn btn-outline" onClick={()=>setFilter('ALL')}>Show all payments</button></div>:<div className="seller-payment-state"><h3>No payment records on this page</h3><p>Review your orders for incoming Homemade orders and their payment details.</p><Link className="btn btn-outline" to="/seller/orders">View orders</Link></div>}
-      {rows&&<nav className="workspace-pagination" aria-label="Payments pages"><button className="btn btn-outline" disabled={busy||loading||offset===0} onClick={()=>changePage(Math.max(0,offset-50))}>Previous page</button><span aria-live="polite">Page {offset/50+1}</span><button className="btn btn-outline" disabled={busy||loading||!hasMore} onClick={()=>changePage(offset+50)}>Next page</button></nav>}
+      {rows&&(offset>0||hasMore)&&<nav className="workspace-pagination" aria-label="Payments pages"><button className="btn btn-outline" disabled={busy||loading||offset===0} onClick={()=>changePage(Math.max(0,offset-50))}>Previous page</button><span aria-live="polite">Page {offset/50+1}</span><button className="btn btn-outline" disabled={busy||loading||!hasMore} onClick={()=>changePage(offset+50)}>Next page</button></nav>}
     </section>
     <details className="seller-payment-guidance"><summary>Payment guidance and limitations</summary>
       <p>What Not? does not collect funds or charge commission. Delivery is seller-managed. Buyers pay by COD or direct UPI to you. COD is due at delivery; order delivery never confirms receipt.</p>

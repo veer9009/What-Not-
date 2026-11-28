@@ -1,9 +1,9 @@
 export type ProductStatus = 'APPROVED' | 'PENDING' | 'REJECTED';
 // Sample catalogue categories only. Real seller API categories live in api/types.ts.
-export type Category = 'Homemade Food' | 'Handmade' | 'Home Decor' | 'Gifts' | 'Fashion' | 'Jewellery' | 'Crafts';
+export type Category = 'Homemade Food' | import('./api/types').Category;
 
 export interface Product {
-  id: string; name: string; seller: string; price: number; distance: number; radius: 1 | 2 | 3;
+  id: string; name: string; seller: string; price: number; distance: number; radius: number;
   rating: number; category: Category; stock: number; description: string; status: ProductStatus;
   image: string; verified: boolean; isActive: boolean; rejectionReason?: string;
   // Only the discovery add action supplies these identifiers; sample IDs never map to API IDs.
