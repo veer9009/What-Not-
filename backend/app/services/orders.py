@@ -59,6 +59,8 @@ class OrderService:
     @write_operation
     def create(self, data: OrderPlacement, *, validate_only=False):
         """Atomic placement with locked inventory and authoritative delivery eligibility."""
+        from app.services.beta_policy import require_new_transactions
+        require_new_transactions(self.settings)
         data = OrderPlacement.model_validate(data)
         require_user(self.session, data.buyer_id, role='BUYER', lock=True if data.payment_method is not None or self.require_payment_method else 'shared')
         fingerprint = None
@@ -84,6 +86,8 @@ class OrderService:
         address = owned_address(self.session, data.buyer_id, data.address_id, lock=True)
         seller = require_seller(self.session, data.seller_id)
         require_user(self.session, seller.user_id, role='SELLER', lock='shared')
+        from app.services.business_review import require_business_approved
+        require_business_approved(self.session,seller.user_id)
         # Match seller writes' user-before-profile lock order; refresh cached coordinates.
         seller = require_seller(self.session, data.seller_id, lock='shared')
         if seller.dispatch_location_confirmed_at is None:
@@ -166,6 +170,9 @@ class OrderService:
             raise OwnershipError('Only the owning buyer may confirm receipt')
         if new_status not in TRANSITIONS[order.status]:
             raise InvalidOrderTransition('Order cannot transition to the requested status')
+        if new_status=='ACCEPTED' and order.business_approval_required:
+            from app.services.business_review import require_business_approved
+            require_business_approved(self.session,require_seller(self.session,order.seller_id).user_id)
         if new_status in {'CANCELLED', 'REJECTED'}:
             products = self.products.lock_many([item.product_id for item in order.items])
             by_id = {product.id: product for product in products}

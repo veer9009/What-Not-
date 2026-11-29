@@ -80,7 +80,7 @@ it('seller reads persisted notifications and clears the unread count through the
   }));
   render(<MemoryRouter initialEntries={['/seller/notifications']}><App/></MemoryRouter>);
   await userEvent.click(await screen.findByRole('button',{name:'Mark as read'}));
-  expect(await screen.findByText('0 unread')).toBeInTheDocument();
+  expect(await screen.findByText((_,node)=>node?.tagName==='P'&&node.textContent==='0 unread')).toBeInTheDocument();
   expect(writes).toEqual(['/notifications/7/read']);
   expect(screen.getByRole('link',{name:'View update'})).toHaveAttribute('href','/seller/orders/9');
 });

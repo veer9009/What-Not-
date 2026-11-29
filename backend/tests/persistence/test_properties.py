@@ -6,8 +6,12 @@ from app.services.properties import PropertyService
 from app.models.user import User
 from app.schemas.property import ModerationInput, ReportInput, DispositionInput
 
-def listing(db, records):
+def listing(db, records, *, approve_business=True):
     s=PropertyService(db); seller=records['seller_user']; buyer=records['buyer']
+    if approve_business:
+        from synthetic_business_review import approved_business
+        from test_seller_phase7b import reviewer
+        approved_business(db,seller.id,reviewer(db))
     s.profile(seller,PropertyProfileInput(display_name='Owner',capacity='OWNER'))
     p=s.create(seller,PropertyCreate(title='House',description='Quiet home',category='Residential',price='500000',locality='Pune',private_address='Secret Street 123'))
     return s,seller,buyer,p
@@ -107,6 +111,9 @@ def test_sold_visit_confirmation_independent_transaction_race(fresh_database_url
             seller=User(name='Owner',email='race-owner@example.test',phone='prop-race-seller',role='SELLER',password_hash='test')
             buyer=User(name='Buyer',email='race-buyer@example.test',phone='prop-race-buyer',role='BUYER',password_hash='test')
             seed.add_all([seller,buyer]);seed.flush();s=PropertyService(seed)
+            from synthetic_business_review import approved_business
+            from test_seller_phase7b import reviewer
+            approved_business(seed,seller.id,reviewer(seed))
             s.profile(seller,PropertyProfileInput(display_name='Race owner',capacity='AGENT'))
             p=s.create(seller,PropertyCreate(title='House',description='House',category='Residential',price='500',locality='Pune',private_address='Private'))
             p.status='APPROVED';seed.flush();v=s.visit(buyer,p.id,datetime.now(timezone.utc)+timedelta(days=2))
@@ -176,6 +183,9 @@ def test_suspension_committed_while_request_waits_blocks_new_work(fresh_database
             seller=User(name='Owner',email='suspend-owner@example.test',phone='prop-suspend-seller',role='SELLER',password_hash='test')
             buyer=User(name='Buyer',email='suspend-buyer@example.test',phone='prop-suspend-buyer',role='BUYER',password_hash='test')
             seed.add_all([seller,buyer]);seed.flush();s=PropertyService(seed)
+            from synthetic_business_review import approved_business
+            from test_seller_phase7b import reviewer
+            approved_business(seed,seller.id,reviewer(seed))
             s.profile(seller,PropertyProfileInput(display_name='Owner',capacity='OWNER'))
             p=s.create(seller,PropertyCreate(title='House',description='House',category='Residential',price='500',locality='Pune',private_address='Private'))
             p.status='APPROVED';seed.flush();bid,pid=buyer.id,p.id

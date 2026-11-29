@@ -26,6 +26,12 @@ class ModerationService:
 
     @write_operation
     def approve(self, admin_id: int, product_id: int, expected_updated_at=None):
+        from app.services.business_review import require_business_approved, lock_business_parties
+        from app.models import SellerProfile
+        preliminary=require_product(self.session,product_id)
+        owner=self.session.get(SellerProfile,preliminary.seller_id).user_id
+        lock_business_parties(self.session,admin_id,owner)
+        require_business_approved(self.session,owner)
         product = self._pending_locked(admin_id, product_id)
         if expected_updated_at is not None and product.updated_at != expected_updated_at:
             raise InvalidProductTransition('Listing changed after review; refresh before approving')

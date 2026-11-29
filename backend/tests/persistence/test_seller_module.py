@@ -132,6 +132,10 @@ def test_nationwide_discovery_does_not_authorize_shipping(db,records):
     from app.services.inputs import OrderPlacement
     actor=records['seller_user'].id;service=BusinessService(db);service.save(actor,profile())
     row=db.get(SellerBusiness,actor);row.gst=dict(status='ACTIVE',source='LIVE',ownership_status='APPROVED',eligibility_status='APPROVED',verified_at=datetime.now(timezone.utc).isoformat())
+    from synthetic_business_review import approved_business
+    admin=User(name='Synthetic GST reviewer',email='synthetic-gst-reviewer@example.com',phone='synthetic-gst-reviewer',password_hash='synthetic-unused',role='ADMIN');db.add(admin);db.flush()
+    service.reach(actor,1,'LOCAL')
+    approved_business(db,actor,admin)
     service.reach(actor,1,'NATIONWIDE')
     SellerService(db).set_public_discovery(actor,PublicDiscoveryConfirmation(latitude='19.076',longitude='72.8777',consent=True,consent_version='public-discovery-v1'))
     records['product'].status='APPROVED';db.flush()

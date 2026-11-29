@@ -39,6 +39,8 @@ def test_fulfillment_http_ownership_state_and_no_coordinates(auth_client, db, re
 
 
 def test_public_new_order_requires_price_but_historical_replay_survives(auth_client, db, records):
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,records['seller_user'].id)
     from datetime import datetime, timezone
     from uuid import uuid4
     from app.services.inputs import OrderPlacement

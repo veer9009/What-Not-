@@ -9,15 +9,20 @@ from sqlalchemy import text, inspect
 from sqlalchemy.exc import DBAPIError
 
 
+@pytest.mark.parametrize('session_engine',['empty'],indirect=True)
 def test_upgrade_empty_downgrade_and_history_guard(session_engine):
     revision = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'alembic/versions/0010_auth_sessions.py'))
     with session_engine.connect() as connection:
+        from alembic.config import Config
+        from alembic import command
+        config=Config(str(Path(__file__).resolve().parents[2]/'alembic.ini'))
+        config.attributes['connection']=connection
+        command.upgrade(config,'0009')
+        connection.commit()
         transaction = connection.begin()
         try:
             before = {name: connection.scalar(text(f'SELECT count(*) FROM {name}'))
                       for name in ('users', 'orders')}
-            connection.execute(text('DROP TABLE auth_refresh_tokens'))
-            connection.execute(text('DROP TABLE auth_sessions'))
             with Operations.context(MigrationContext.configure(connection)):
                 revision['upgrade']()
                 assert {'auth_sessions', 'auth_refresh_tokens'} <= set(inspect(connection).get_table_names())

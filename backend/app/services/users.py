@@ -55,4 +55,7 @@ class UserService:
         value = TypeAdapter(StrictBool).validate_python(is_active)
         user = require_user(self.session, user_id, active=False, lock=True)
         user.is_active = value
+        if not value:
+            from app.services.admin_mfa import revoke_all
+            revoke_all(self.session,user.id)
         return user

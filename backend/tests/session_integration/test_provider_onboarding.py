@@ -43,6 +43,11 @@ def test_provider_creation_requires_seller_and_listing_review(session_engine, ca
         assert listing.status == 'PENDING' and listing.id not in {item.id for item in creative.public_listings()}
         with pytest.raises(InvalidRole):
             creative.moderate(seller.id, listing.id, ModerationInput(status='APPROVED', expected_updated_at=listing.updated_at))
+        from datetime import datetime,timezone
+        from app.models.seller_business import SellerBusiness
+        from app.services.business_review import BusinessReviewService,VerifiedReviewAuthority
+        session.add(SellerBusiness(user_id=seller.id,review_status='PENDING_REVIEW'));session.flush()
+        BusinessReviewService(session).review(VerifiedReviewAuthority(admin.id,datetime.now(timezone.utc)),seller.id,0,'APPROVED')
         creative.moderate(admin.id, listing.id, ModerationInput(status='APPROVED', expected_updated_at=listing.updated_at))
         assert listing.id in {item.id for item in creative.public_listings()}
         with pytest.raises(DuplicateUser):

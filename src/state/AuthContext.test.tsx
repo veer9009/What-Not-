@@ -40,3 +40,19 @@ describe('authentication lifecycle',()=>{
     render(<AuthProvider><Probe/></AuthProvider>);await userEvent.click(screen.getByRole('button',{name:'Login'}));await screen.findByText('Seller');expect(sessionStorage.length).toBe(0);expect(localStorage.length).toBe(0);await screen.findByText(/session expired/i);expect(getAccessToken()).toBeNull();expect(screen.getByText('anonymous')).toBeInTheDocument();
   });
 });
+
+it('does not establish identity after a password-only administrator challenge',async()=>{
+ const fetcher=vi.fn(async(url:string)=>url.endsWith('/auth/login')?response({mfa_required:true,challenge:'opaque',enrollment_required:false}):response({},401));
+ vi.stubGlobal('fetch',fetcher);render(<AuthProvider><Probe/></AuthProvider>);
+ await userEvent.click(screen.getByRole('button',{name:'Login'}));
+ await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>url.endsWith('/auth/login'))).toBe(true));
+ expect(screen.getByText('anonymous')).toBeInTheDocument();expect(getAccessToken()).toBeNull();expect(fetcher.mock.calls.some(([url])=>url.endsWith('/auth/me'))).toBe(false);
+});
+
+it('preserves the page session key during same-administrator reauthentication',async()=>{
+ const admin={id:3,name:'Synthetic Admin',email:'admin@example.test',role:'ADMIN'};
+ setAccessToken('synthetic-admin');vi.stubGlobal('fetch',vi.fn(async()=>response(admin)));
+ function ReauthProbe(){const auth=useAuth();return <><span>{auth.user?.name??'loading'}</span><output data-testid="session-key">{auth.sessionKey}</output><button onClick={()=>void auth.completeLogin()}>Complete reauthentication</button></>;}
+ render(<AuthProvider><ReauthProbe/></AuthProvider>);await screen.findByText('Synthetic Admin');const before=screen.getByTestId('session-key').textContent;
+ await userEvent.click(screen.getByRole('button',{name:'Complete reauthentication'}));await waitFor(()=>expect(screen.getByTestId('session-key').textContent).toBe(before));
+});

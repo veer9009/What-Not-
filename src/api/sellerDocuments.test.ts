@@ -1,0 +1,18 @@
+import { expect, it, vi, afterEach } from 'vitest';
+import { sellerDocumentsApi, adminDocumentsApi } from './sellerDocuments';
+import { setAccessToken } from './client';
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();setAccessToken(null);});
+it('parses scoped document identifiers in the paginated administrator queue',async()=>{
+ const id='ab12'.repeat(8);
+ vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({items:[{id,seller_id:'5',status:'SCAN_FAILED'}]}),{headers:{'Content-Type':'application/json'}}));
+ await expect(adminDocumentsApi.queue(50)).resolves.toEqual({items:[{id,seller_id:'5',status:'SCAN_FAILED'}]});
+});
+it('keeps numeric identifier validation outside document response paths',async()=>{
+ const {api}=await import('./client');
+ vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({id:'ab12'.repeat(8)})));
+ await expect(api('/admin/documents-other?offset=0')).rejects.toThrow('invalid response');
+});
+it('downloads an authenticated no-store attachment and immediately revokes its Blob URL',async()=>{setAccessToken('synthetic');const fetcher=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response('synthetic',{headers:{'Content-Type':'image/png'}}));const revoke=vi.fn();vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:vi.fn(()=> 'blob:synthetic'),revokeObjectURL:revoke}));vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});await sellerDocumentsApi.download('a'.repeat(32));expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/sellers/me/documents/'+ 'a'.repeat(32)+'/content'),expect.objectContaining({cache:'no-store',credentials:'omit',headers:expect.any(Headers)}));expect((fetcher.mock.calls[0][1]?.headers as Headers).get('Authorization')).toBe('Bearer synthetic');expect(revoke).toHaveBeenCalledWith('blob:synthetic');});
+it('rejects untrusted document IDs before network access',async()=>{const fetcher=vi.spyOn(globalThis,'fetch');await expect(sellerDocumentsApi.download('../secret')).rejects.toThrow();expect(fetcher).not.toHaveBeenCalled();});
+it('rejects unexpected attachment formats before making a Blob URL',async()=>{vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response('<html>synthetic</html>',{headers:{'Content-Type':'text/html'}}));const create=vi.spyOn(URL,'createObjectURL');await expect(sellerDocumentsApi.download('b'.repeat(32))).rejects.toThrow();expect(create).not.toHaveBeenCalled();});
+it('uploads raw bytes with progress safe filename version and abort handling',async()=>{let instance:FakeXHR;class FakeXHR {withCredentials=true;timeout=0;headers:Record<string,string>={};upload:{onprogress?: (event:{lengthComputable:boolean;loaded:number;total:number})=>void}={};onabort?:()=>void;open=vi.fn();setRequestHeader(k:string,v:string){this.headers[k]=v;}send=vi.fn();abort(){this.onabort?.();}constructor(){instance=this;}}vi.stubGlobal('XMLHttpRequest',FakeXHR);setAccessToken('synthetic');const file=new File(['synthetic'],'private-name.png',{type:'image/png'}),progress=vi.fn(),abort=new AbortController();const pending=sellerDocumentsApi.upload('synthetic',3,file,progress,abort.signal);expect(instance!.open).toHaveBeenCalledWith('POST',expect.stringContaining('category=synthetic&expected_version=3'));expect(instance!.headers['Authorization']).toBe('Bearer synthetic');expect(instance!.headers['X-Document-Filename']).toBe('document.png');expect(instance!.send).toHaveBeenCalledWith(file);instance!.upload.onprogress?.({lengthComputable:true,loaded:4,total:10});expect(progress).toHaveBeenCalledWith(40);abort.abort();await expect(pending).rejects.toThrow('Upload cancelled.');});

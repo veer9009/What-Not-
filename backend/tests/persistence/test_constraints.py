@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError, DataError
 
 @pytest.mark.parametrize("table,column,value", [
     ("users", "role", "VISITOR"),
-    ("products", "delivery_radius_km", 0), ("products", "delivery_radius_km", 4),
+    ("products", "delivery_radius_km", 0), ("products", "delivery_radius_km", 51),
     ("products", "stock_quantity", -1), ("products", "status", "VISIBLE"),
     ("products", "price", "-0.01"), ("products", "price", "NaN"),
     ("orders", "status", "PAID"), ("orders", "subtotal", "-0.01"),

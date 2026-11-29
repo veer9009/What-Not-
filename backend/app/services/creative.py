@@ -8,6 +8,7 @@ from app.schemas.creative import ProviderInput, ListingInput, RFQInput, Response
 from app.services.errors import OwnershipError, ProductNotFound, PersistenceConflict
 from app.services.operations import write_operation
 from app.services.users import require_user, pagination
+from app.services.business_review import require_business_approved, approval_clause
 
 
 class CreativeService:
@@ -35,6 +36,7 @@ class CreativeService:
         listing = self._get(CreativeListing, id, lock)
         provider = self._get(CreativeProvider, listing.provider_id)
         if available:
+            require_business_approved(self.session,provider.user_id)
             require_user(self.session, provider.user_id, role='SELLER', lock=lock)
             if listing.status != 'APPROVED' or not listing.is_active:
                 raise PersistenceConflict('Service is unavailable')
@@ -101,10 +103,14 @@ class CreativeService:
     @write_operation
     def moderate(self, actor, id, data):
         data = ModerationInput.model_validate(data)
-        require_user(self.session, actor, role='ADMIN', lock=True)
+        from app.services.business_review import lock_business_parties
+        preliminary,provider=self._listing(id)
+        lock_business_parties(self.session,actor,provider.user_id)
+        if data.status=='APPROVED':require_business_approved(self.session,provider.user_id)
         listing, provider = self._listing(id, True)
         if data.expected_updated_at is not None and data.expected_updated_at != listing.updated_at:
             raise PersistenceConflict('Listing changed after review; reload and review its current details')
+        if data.status=='APPROVED':require_business_approved(self.session,provider.user_id)
         if listing.status == data.status and listing.rejection_reason == data.reason: return listing
         previous = listing.status
         listing.status, listing.rejection_reason = data.status, data.reason
@@ -122,7 +128,7 @@ class CreativeService:
 
     def public_listings(self, *, domain='CREATIVE', q=None, category=None, remote=None, offset=0, limit=50):
         offset, limit = pagination(offset, limit)
-        query = select(CreativeListing).join(CreativeProvider, CreativeProvider.id == CreativeListing.provider_id).join(User, User.id == CreativeProvider.user_id).where(CreativeListing.status == 'APPROVED', CreativeListing.is_active.is_(True), User.is_active.is_(True))
+        query = select(CreativeListing).join(CreativeProvider, CreativeProvider.id == CreativeListing.provider_id).join(User, User.id == CreativeProvider.user_id).where(CreativeListing.status == 'APPROVED', CreativeListing.is_active.is_(True), User.is_active.is_(True), approval_clause(CreativeProvider.user_id))
         return list(self.session.scalars(self._listing_filters(query, domain, q, category, remote).order_by(CreativeListing.id.desc()).offset(offset).limit(limit)))
 
     def own_listings(self, actor, *, domain='CREATIVE', q=None, category=None, remote=None, offset=0, limit=50):

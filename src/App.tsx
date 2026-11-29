@@ -1,3 +1,5 @@
+import { PasswordChangePage } from './pages/PasswordChangePage';
+import { AdminDocuments } from './pages/AdminDocuments';
 import { SellerAvailability } from './pages/SellerAvailability';
 import { SellerReviews } from './pages/SellerReviews';
 import { SellerDelivery } from './pages/SellerDelivery';
@@ -38,11 +40,11 @@ function RequireRole({role}:{role:Role}){const auth=useAuth();if(auth.loading)re
 function Application(){const {user}=useAuth();const {pathname}=useLocation();const authenticationPage=/^\/(login(?:\/|$)|register$|forgot-password$|admin\/login$)/.test(pathname);return <DiscoveryProvider key={user?`${user.id}:${user.role}`:'anonymous'}><WishlistProvider><DemoProvider ownerId={user?.role==='BUYER'?user.id:undefined} key={user?`${user.id}:${user.role}`:"anonymous"}>{authenticationPage&&<PublicSidebar/>}<SellerBusinessProvider key={user?.id??'guest'} owner={user?.role==='SELLER'&&pathname.startsWith('/seller')?user.id:undefined}><Routes>
   <Route path="/privacy" element={<LegalPage kind="privacy"/>}/><Route path="/terms" element={<LegalPage kind="terms"/>}/><Route path="/cookies" element={<LegalPage kind="cookies"/>}/><Route path="/refunds" element={<LegalPage kind="refunds"/>}/><Route path="/contact" element={<LegalPage kind="contact"/>}/><Route path="/support" element={<LegalPage kind="contact"/>}/>
   <Route path="/" element={<LandingPage/>}/><Route path="/creative-services" element={<PublicServiceCatalog domain="CREATIVE"/>}/><Route path="/professional-services" element={<PublicServiceCatalog domain="PROFESSIONAL"/>}/><Route path="/login" element={<LoginPage/>}/><Route path="/login/:role" element={<LoginPage/>}/><Route path="/forgot-password" element={<PasswordRecoveryPage/>}/><Route path="/register" element={<RegisterPage/>}/>
-  <Route path="/admin/login" element={<LoginPage administration/>}/><Route path="/login/admin" element={<Navigate to="/admin/login" replace/>}/>
+  <Route path="/account/security" element={<PasswordChangePage/>}/><Route path="/admin/login" element={<LoginPage administration/>}/><Route path="/login/admin" element={<Navigate to="/admin/login" replace/>}/>
   <Route element={<RequireRole role="BUYER"/>}><Route path="/buyer/payments" element={<PaymentsPage/>}/></Route>
   <Route element={<RequireRole role="BUYER"/>}><Route path="/buyer/checkout" element={<CheckoutPage/>}/><Route path="/buyer/wishlist" element={<WishlistPage/>}/></Route>
   <Route element={<RequireRole role="SELLER"/>}><Route path="/seller/payment-settings" element={<SellerPaymentSettingsPage/>}/></Route>
-  <Route element={<RequireRole role="ADMIN"/>}><Route path="/admin/payment-settings" element={<AdminPaymentSettingsPage/>}/></Route>
+  <Route element={<RequireRole role="ADMIN"/>}><Route path="/admin/payment-settings" element={<AdminPaymentSettingsPage/>}/><Route path="/admin/documents" element={<AdminDocuments/>}/></Route>
   <Route element={<RequireRole role="SELLER"/>}><Route path="/seller/payments" element={<PaymentsPage/>}/></Route>
   <Route element={<RequireRole role="ADMIN"/>}><Route path="/admin/payments" element={<PaymentsPage/>}/></Route>
   <Route element={<RequireRole role="BUYER"/>}><Route path="/buyer" element={<BuyerDiscoveryPage/>}/><Route path="/buyer/samples" element={<BuyerDashboard/>}/><Route path="/buyer/samples/products/:id" element={<ProductDetailsPage/>}/><Route path="/buyer/profile" element={<BuyerProfilePage/>}/><Route path="/buyer/products/:id" element={<DiscoveryDetailPage/>}/><Route path="/buyer/cart" element={<CartPage/>}/><Route path="/buyer/addresses" element={<AddressPage/>}/><Route path="/buyer/orders" element={<OrderHistoryPage/>}/><Route path="/buyer/orders/:id" element={<OrderDetailsPage/>}/></Route>

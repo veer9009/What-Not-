@@ -45,8 +45,9 @@ def business_session():
     from app.models import User, SellerProfile, Product, ProductImage
     from app.models.creative import CreativeProvider, CreativeListing
     from app.models.seller_business import SellerBusiness
+    from app.models.business_review import BusinessReviewEvent
     metadata=MetaData()
-    for model in (User,SellerProfile,Product,ProductImage,CreativeProvider,CreativeListing,SellerBusiness):
+    for model in (User,SellerProfile,Product,ProductImage,CreativeProvider,CreativeListing,SellerBusiness,BusinessReviewEvent):
         table=model.__table__.to_metadata(metadata)
         if 'id' in table.c:table.c.id.type=Integer()
         for constraint in table.constraints:

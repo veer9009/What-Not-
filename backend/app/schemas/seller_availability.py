@@ -26,3 +26,13 @@ class BookingInput(ContractModel):
     starts_at:AwareDatetime
     ends_at:AwareDatetime
     request_key:UUID
+
+class BookingRescheduleInput(ContractModel):
+    starts_at:AwareDatetime
+    ends_at:AwareDatetime
+    expected_starts_at:AwareDatetime
+    expected_ends_at:AwareDatetime
+    request_key:UUID
+
+class BookingCancelInput(ContractModel):
+    expected_schedule_key:UUID

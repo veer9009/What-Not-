@@ -12,7 +12,7 @@ def test_domain_upgrade_preserves_legacy_and_downgrade_refuses_new_categories(fr
             user = connection.scalar(text("INSERT INTO users(name,email,phone,password_hash,role) VALUES('Provider','domain@creative.test','888002','test','SELLER') RETURNING id"))
             provider = connection.scalar(text("INSERT INTO creative_providers(user_id,display_name,bio) VALUES(:user,'Studio','Design') RETURNING id"), dict(user=user))
             listing = connection.scalar(text("INSERT INTO creative_listings(provider_id,title,description,category,pricing,currency,remote,portfolio,status) VALUES(:provider,'Legacy','Design','VFX','QUOTATION','INR',true,'[]','APPROVED') RETURNING id"), dict(provider=provider))
-        command.upgrade(config, 'head')
+        command.upgrade(config, '0014')
         from sqlalchemy.exc import IntegrityError
         with pytest.raises(IntegrityError):
             with engine.begin() as connection:
@@ -27,7 +27,7 @@ def test_domain_upgrade_preserves_legacy_and_downgrade_refuses_new_categories(fr
         with engine.begin() as connection:
             connection.execute(text("UPDATE creative_listings SET domain='CREATIVE', category='VFX' WHERE id=:id"), dict(id=listing))
         command.downgrade(config, '0013')
-        command.upgrade(config, 'head')
+        command.upgrade(config, '0014')
         with engine.connect() as connection:
             assert connection.execute(text('SELECT domain,category FROM creative_listings WHERE id=:id'), dict(id=listing)).one() == ('CREATIVE', 'VFX')
     finally:

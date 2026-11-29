@@ -1,0 +1,141 @@
+{
+  "master_baseline": "0760434b9d0afa560325ffa830f6af7356979982",
+  "local_candidate": "accepted for code review and safe source backup; deployment NO-GO",
+  "backend": {
+    "initial_full": {
+      "passed": 1235,
+      "failed": 96,
+      "collected": 1331
+    },
+    "complete_affected_module_corrections": {
+      "passed": 391,
+      "failed": 3,
+      "deselected": 937
+    },
+    "residual_focused_corrections": {
+      "passed": 3,
+      "failed": 0
+    },
+    "original_loopback_failure_isolated_rerun": {
+      "passed": 1
+    },
+    "acceptance": "All original failures resolved by fixture/revision corrections or isolated rerun. Aggregate evidence, not one all-green monolithic rerun."
+  },
+  "frontend": {
+    "source_full": {
+      "passed": 656,
+      "failed_tests": 0,
+      "failed_files": 1,
+      "cause": "EBUSY during dependency import"
+    },
+    "locked_file_rerun": {
+      "passed": 4,
+      "failed": 0
+    },
+    "layout_scripts": {
+      "files": 5,
+      "passed": 9
+    },
+    "aggregate_files": 94,
+    "aggregate_tests": 669,
+    "acceptance": "Complete source/layout coverage with one isolated environment retry; no full-suite rerun claimed."
+  },
+  "browser": {
+    "checks": 19,
+    "isolated_cleanup": true,
+    "api_mocked": false,
+    "physical_device": false
+  },
+  "typescript": {
+    "exit_code": 0
+  },
+  "production_build": {
+    "exit_code": 0,
+    "reused": true,
+    "product_source_unchanged": true
+  },
+  "preservation": {
+    "originals_unchanged": 34,
+    "baseline_files_preserved": 117,
+    "environment_unchanged": true,
+    "python_compiled": 114,
+    "diff_check_exit": 0
+  },
+  "database": {
+    "revision": "0023",
+    "records_and_sequences_preserved": true,
+    "backup_sha256": "2ba880c18098860f8ba27bcff72fb0d48398517d57157b8cc776d78c03f4ddb6",
+    "document_tables_empty": true,
+    "intake_disabled": true,
+    "seller_only_beta": false,
+    "http_testclient": {
+      "/api/v1/health": 200,
+      "/api/v1/ready": 200,
+      "/api/v1/auth/policy": 200,
+      "/api/v1/admin/documents": 401
+    },
+    "production_checked": false
+  },
+  "scan": {
+    "checkpoint": "Phase7F before report packaging; final candidate separately scanned at staging",
+    "text_files": 156,
+    "reviewed_synthetic_findings": [
+      {
+        "path": "backend/tests/session_integration/test_refresh_sessions.py",
+        "line": 23,
+        "kind": "credential_literal_heuristic",
+        "classification": "SYNTHETIC_OR_DOCUMENTATION_REVIEW"
+      },
+      {
+        "path": "backend/tests/test_api_contracts.py",
+        "line": 72,
+        "kind": "credential_literal_heuristic",
+        "classification": "SYNTHETIC_OR_DOCUMENTATION_REVIEW"
+      }
+    ],
+    "real_secret_findings": 0,
+    "artifact_matches": 0,
+    "history_commits": 20,
+    "history_matching_paths": 0,
+    "limitations": "Heuristic source/artifact and latest20commits strong-pattern scan; dedicated scanners unavailable. No entropy/comprehensive all-history assurance."
+  },
+  "dependency_evidence": {
+    "pip_check": "No broken requirements",
+    "pypi_packages_checked": 53,
+    "pypi_errors": 0,
+    "pypi_advisory_packages": 0,
+    "npm_and_pnpm_reported_advisories": 0,
+    "dedicated_scanners_installed": false,
+    "reused_unchanged_environment": true
+  },
+  "native_results": {
+    "resumed-final-browser": 0,
+    "resumed-first-backend-failure": 0,
+    "resumed-discovery-admin-correction": 0,
+    "resumed-mixed-seller-correction": 0,
+    "resumed-renewal-admin-correction": 0,
+    "resumed-frontend-layout": 0,
+    "resumed-payment-summary-unlock": 0,
+    "resumed-typescript": 0,
+    "resumed-final-secret-scan": 0
+  },
+  "raw_evidence": {
+    "resumed-full-backend.log": "74fc7cf0a0bc4dff102aee2f13f8fcb7da16d59a5c7829e96efeede8c8c30cc6",
+    "resumed-backend-corrections.log": "426602f0a2d213338ab2757e3b06c40df23371ff5a8cc9c2aa85a28cd1eae48a",
+    "resumed-frontend-diagnosed.log": "f00d61e5376f21911536b8d3bdf725c1f65b2cbc1e40af21baae79a596e682cd",
+    "resumed-final-browser.log": "79e04c45e95e1b5d8a67ad30406b31244be49f58728c9536e994b45e5d0163cc",
+    "resumed-first-backend-failure.log": "88ab7486b08d69ea5880bf87a58297d03f1c7a5ad23a76f97d6fef0a1a53a0b3",
+    "resumed-discovery-admin-correction.log": "73e84a97e0c0adc385f4d03fa0a691ff5afb2ff678affb80568e0715e7393555",
+    "resumed-mixed-seller-correction.log": "8d94f262cea6c55024e9b2b561b5f83860ac10c5bf5b7ed6014b396832d77dd3",
+    "resumed-renewal-admin-correction.log": "5ad25ac0a1440ebbabeab9cd25cfb46742b6f12e1c7ccc6bf8a0edf24476623a",
+    "resumed-frontend-layout.log": "35b87fb8c89d5a77f6e07573fb005e203f5d6a9294b1a041553f724864198eec",
+    "resumed-payment-summary-unlock.log": "5cefed620e03171ef5c28b7bfc1eee9bfc1a145f250bcce09e27369142c10559",
+    "resumed-typescript.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "resumed-final-secret-scan.log": "26df861edf7ba8c4ab9936d4c232dd097929ef5673f0779b4952503e99e3ae0e"
+  },
+  "aws_operations": 0,
+  "deployed": false,
+  "real_providers_activated": false,
+  "real_documents_collected": false,
+  "git_backup_rule": "Accept only when the candidate commit equals the fetched remote feature-branch SHA; final handoff and local backup-verification.json record the exact SHA."
+}

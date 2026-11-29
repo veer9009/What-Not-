@@ -14,6 +14,8 @@ def bearer(user_id, **claims):
 
 @pytest.fixture
 def order_payload(db, records):
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,records['seller_user'].id)
     records['product'].status = 'APPROVED'
     records['seller'].dispatch_location_confirmed_at = datetime.now(timezone.utc)
     db.flush()
@@ -74,6 +76,8 @@ def test_mixed_seller_products_rejected_atomically(auth_client, db, records, ord
                       stock_quantity=4, category='Crafts', delivery_radius_km=2, status='APPROVED')
     db.add_all([owner, seller, product])
     db.flush()
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,owner.id)
     order_payload['items'].append(dict(product_id=product.id, quantity=1, expected_unit_price='10.00'))
     response = auth_client.post('/api/v1/orders', headers=bearer(records['buyer'].id), json=order_payload)
     assert response.status_code == 403
@@ -99,7 +103,10 @@ def test_duplicate_products_rejected_without_stock_change(auth_client, db, recor
 def test_nonbuyer_cannot_create_even_with_forged_buyer_claim(auth_client, db, records, order_payload, role):
     records['seller_user'].role = role
     db.flush()
-    response = auth_client.post('/api/v1/orders', headers=bearer(records['seller_user'].id, role='BUYER'),
+    from synthetic_admin_mfa import synthetic_admin_session
+    headers=synthetic_admin_session(auth_client,db,records['seller_user']) if role=='ADMIN' else bearer(records['seller_user'].id,role='BUYER')
+    headers['Idempotency-Key']=str(uuid4())
+    response = auth_client.post('/api/v1/orders', headers=headers,
                                json=order_payload)
     assert response.status_code == 403
     assert_no_creation(db, records)

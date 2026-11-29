@@ -11,6 +11,7 @@ backend/.venv-secure/
 backend/.venv-legacy-20261127/
 backend/.runtime-python/
 backend/.private-product-images/
+backend/.private-seller-documents/
 __pycache__/
 .pytest_cache/
 *.pyc

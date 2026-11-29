@@ -34,6 +34,8 @@ def test_product_search_precedes_eligible_pagination(auth_client, available, db)
 
 
 def test_property_search_precedes_pagination_and_respects_publication(db, records):
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,records['seller_user'].id)
     now = datetime.now(timezone.utc)
     PropertyService(db).profile(records['seller_user'], PropertyProfileInput(display_name='Owner', capacity='OWNER'))
     def add(title, description='plain', status='APPROVED', expires=None):

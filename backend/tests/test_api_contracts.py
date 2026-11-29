@@ -48,6 +48,9 @@ def test_openapi_exposes_contracts_and_documents_placeholders(client):
                 assert '501' in operation['responses']
                 assert 'not implemented' in operation['description'].lower()
             elif (path, method) in {('/api/v1/health','get'),('/api/v1/ready','get'),
+                    ('/api/v1/auth/policy','get'),
+                    ('/api/v1/auth/mfa/enroll','post'),('/api/v1/auth/mfa/confirm','post'),
+                    ('/api/v1/auth/mfa/verify','post'),
                     ('/api/v1/properties','get'),('/api/v1/properties/{id}','get'),
                     ('/api/v1/creative/listings','get'),('/api/v1/auth/register','post'),
                     ('/api/v1/auth/login','post'), ('/api/v1/auth/refresh','post'),

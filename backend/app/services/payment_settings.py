@@ -29,6 +29,7 @@ class PaymentSettingsService:
         if lock:query=query.with_for_update().execution_options(populate_existing=True)
         return self.session.scalar(query)
     def reason(self,row):
+        if self.settings.seller_only_beta_enabled:return 'Live UPI is disabled during the seller beta'
         if not self.settings.prepaid_upi_enabled:return 'Prepaid UPI is disabled pending approved refund policy'
         if not self.settings.approved_refund_policy_reference:return 'Approved refund policy is required'
         if not row or not row.accept_upi:return 'Seller does not accept UPI'

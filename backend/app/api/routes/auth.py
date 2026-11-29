@@ -11,6 +11,7 @@ from app.services.auth import AuthService
 from app.services.mappers import user_response
 from app.services.abuse import require_beta_admission, check_action_limit
 from app.services.refresh_sessions import RefreshSessionService
+from app.services.beta_policy import require_identity
 
 REFRESH_COOKIE = 'wn_refresh'
 COOKIE_PATH = '/api/v1/auth'
@@ -50,7 +51,8 @@ def token_response(user, family, settings):
 
 def admit_auth(request, session, email):
     settings=request.app.state.settings
-    require_beta_admission(settings,email)
+    if not settings.seller_only_beta_enabled:
+        require_beta_admission(settings,email)
     source=request.client.host if request.client else 'unknown'
     check_action_limit(session,settings,'auth',f'source:{source}')
     check_action_limit(session,settings,'auth',f'email:{email}')
@@ -58,22 +60,36 @@ def admit_auth(request, session, email):
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 
+@router.get('/policy')
+def access_policy(request: Request):
+    enabled = request.app.state.settings.seller_only_beta_enabled
+    return dict(seller_only_beta=enabled, buyer_access_enabled=not enabled,
+                live_transactions_enabled=not enabled)
+
+
 @router.post('/register', response_model=PublicUserResponse, status_code=201,
              description='Create a BUYER or SELLER user. No seller profile is created; ADMIN is forbidden.')
 def register(payload: UserRegistration, request: Request, response: Response, session: TransactionSession):
     signing_key(request.app.state.settings)
+    require_identity(request.app.state.settings, str(payload.email), payload.role, registration=True)
     admit_auth(request,session,str(payload.email))
     response.headers['Cache-Control'] = 'no-store'
     return user_response(AuthService(session).register(payload))
 
 
-@router.post('/login', response_model=TokenResponse, dependencies=[Depends(require_auth_csrf)],
+from app.schemas.admin_mfa import MfaChallengeResponse
+
+@router.post('/login', response_model=TokenResponse | MfaChallengeResponse, dependencies=[Depends(require_auth_csrf)],
              description='Verify credentials and return a short-lived Bearer access token.')
 def login(payload: LoginRequest, request: Request, response: Response, session: TransactionSession):
     settings = request.app.state.settings
     signing_key(settings)
     admit_auth(request,session,str(payload.email))
     user = AuthService(session).login(payload)
+    require_identity(settings, user.email, user.role)
+    if user.role=='ADMIN':
+        from app.services.admin_mfa import AdminMfaService
+        return AdminMfaService(session,settings).primary(user,request.client.host if request.client else 'unknown')
     family, raw = RefreshSessionService(session).create(user, request.cookies.get(REFRESH_COOKIE))
     set_refresh_cookie(response, raw, family.expires_at)
     response.headers['Cache-Control'] = 'no-store'
@@ -100,7 +116,20 @@ def refresh(request: Request, response: Response, session: TransactionSession):
         clear_refresh_cookie(denied)
         return denied
     user, family, raw = result
-    require_beta_admission(settings, user.email)
+    try:
+        require_identity(settings, user.email, user.role)
+    except HTTPException:
+        family.revoked_at = family.revoked_at or datetime.now(timezone.utc)
+        denied = JSONResponse({'detail': 'This identity is not admitted to the beta'}, status_code=403)
+        clear_refresh_cookie(denied)
+        return denied
+    if user.role=='ADMIN':
+        from app.services.admin_mfa import assurance
+        try:assurance(session,user,family.id,settings=settings)
+        except HTTPException as error:
+            family.revoked_at=family.revoked_at or datetime.now(timezone.utc)
+            denied=JSONResponse({'detail':'Authenticator-backed administrator session required'},status_code=error.status_code)
+            clear_refresh_cookie(denied);return denied
     set_refresh_cookie(response, raw, family.expires_at)
     response.headers['Cache-Control'] = 'no-store'
     response.headers['Pragma'] = 'no-cache'

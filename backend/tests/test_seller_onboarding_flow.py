@@ -13,6 +13,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.models import Product, ProductImage, SellerProfile, User
 from app.models.seller_business import SellerBusiness
+from app.models.business_review import BusinessReviewEvent
 from app.models.events import AuditEvent
 from app.schemas.discovery import DiscoveryQuery
 from app.schemas.location import Coordinate
@@ -29,7 +30,7 @@ from app.services.sellers import SellerService
 @pytest.fixture
 def onboarding_engine():
     metadata = MetaData()
-    for model in (User, SellerProfile, Product, ProductImage, AuditEvent, SellerBusiness):
+    for model in (User, SellerProfile, Product, ProductImage, AuditEvent, SellerBusiness, BusinessReviewEvent):
         table = model.__table__.to_metadata(metadata)
         # SQLite autoincrement requires the literal INTEGER PRIMARY KEY type.
         if 'id' in table.c:table.c.id.type = Integer()
@@ -94,6 +95,9 @@ def test_saved_seller_two_products_moderation_discovery_and_consent(onboarding_e
         sellers.set_dispatch_location(101, Coordinate(latitude="12.971600", longitude="77.594600"))
         sellers.set_public_discovery(101, public_consent())
         assert discovery.list(102, query) == []  # Consent does not bypass PENDING moderation.
+        from app.services.business_review import BusinessReviewService,VerifiedReviewAuthority
+        session.add(SellerBusiness(user_id=101,review_status='PENDING_REVIEW'));session.flush()
+        BusinessReviewService(session).review(VerifiedReviewAuthority(103,datetime.now(timezone.utc)),101,0,'APPROVED')
         for product_id in product_ids:
             ModerationService(session).approve(103, product_id)
 

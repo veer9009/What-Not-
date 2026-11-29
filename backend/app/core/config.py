@@ -6,6 +6,7 @@ import re
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from app.documents.policy import DocumentSecurity
 
 
 class Settings(BaseSettings):
@@ -17,6 +18,14 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
     environment: Literal["development", "test", "production"] = "development"
+    document_security: DocumentSecurity = Field(default_factory=DocumentSecurity,repr=False)
+
+    @model_validator(mode='after')
+    def document_configuration(self):
+        other=[v.get_secret_value() for v in (self.jwt_secret_key,self.password_recovery_key) if v]
+        other.extend(v.get_secret_value() for v in (*self.mfa_encryption_keys.values(),*self.recovery_encryption_keys.values()))
+        self.document_security.validate_environment(self.environment,other)
+        return self
     prepaid_upi_enabled: bool = False
     approved_refund_policy_reference: str | None = None
     gst_provider: Literal['disabled','http','test'] = 'disabled'
@@ -59,6 +68,8 @@ class Settings(BaseSettings):
     recovery_delivery_enabled: bool = False
     recovery_active_key: str | None = None
     recovery_encryption_keys: dict[str, SecretStr] = Field(default_factory=dict, repr=False)
+    mfa_active_key: str | None = None
+    mfa_encryption_keys: dict[str, SecretStr] = Field(default_factory=dict, repr=False)
     recovery_smtp_deadline_seconds: int = Field(default=10, ge=1, le=20)
     jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = Field(default=15, ge=1, le=60)
@@ -77,6 +88,8 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: int = Field(default=10, ge=1, le=30)
     email_from: str | None = None
     beta_registration_mode: Literal['controlled', 'open'] = 'controlled'
+    seller_only_beta_enabled: bool = False
+    seller_beta_admin_emails: list[str] = Field(default_factory=list, repr=False)
     beta_allowed_emails: list[str] = Field(default_factory=list, repr=False)
     abuse_limits_enabled: bool = True
     discovery_hourly_limit: int = Field(default=60, ge=1, le=1000)
@@ -89,7 +102,7 @@ class Settings(BaseSettings):
     database_pool_timeout_seconds: int = Field(default=10, ge=1, le=60)
     database_connect_timeout_seconds: int = Field(default=5, ge=1, le=30)
 
-    @field_validator('beta_allowed_emails')
+    @field_validator('beta_allowed_emails', 'seller_beta_admin_emails')
     @classmethod
     def normalized_beta_accounts(cls, values):
         from pydantic import EmailStr, TypeAdapter
@@ -98,6 +111,28 @@ class Settings(BaseSettings):
     @model_validator(mode='after')
     def operational_configuration(self):
         import base64
+        if self.seller_only_beta_enabled:
+            if not self.beta_allowed_emails:
+                raise ValueError('Seller-only beta requires a nonempty seller invitation list')
+            if self.prepaid_upi_enabled or self.gst_provider != 'disabled':
+                raise ValueError('Seller-only beta requires prepaid UPI and live GST to remain disabled')
+            if set(self.beta_allowed_emails) & set(self.seller_beta_admin_emails):
+                raise ValueError('Seller and operator invitations must be separate')
+        mfa_decoded=[]
+        for key_id,value in self.mfa_encryption_keys.items():
+            try:key=base64.b64decode(value.get_secret_value(),validate=True)
+            except Exception:raise ValueError('MFA requires base64-encoded 32-byte encryption keys') from None
+            if not re.fullmatch(r'[A-Za-z0-9_-]{1,32}',key_id) or len(key)!=32:
+                raise ValueError('MFA requires valid key identifiers and 32-byte keys')
+            other=[v.get_secret_value() for v in self.recovery_encryption_keys.values()]
+            other += [v.get_secret_value() for v in (self.jwt_secret_key,self.password_recovery_key) if v]
+            if value.get_secret_value() in other or any(key==v.encode() for v in other):
+                raise ValueError('MFA encryption key must be independent')
+            mfa_decoded.append(key)
+        if len(mfa_decoded)!=len(set(mfa_decoded)):
+            raise ValueError('MFA key versions require distinct material')
+        if bool(self.mfa_encryption_keys)!=bool(self.mfa_active_key) or self.mfa_active_key and self.mfa_active_key not in self.mfa_encryption_keys:
+            raise ValueError('MFA active encryption key is missing')
         decoded = []
         for key_id, value in self.recovery_encryption_keys.items():
             try:

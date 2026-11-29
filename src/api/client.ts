@@ -13,6 +13,8 @@ const tokenListeners = new Set<() => void>();
 export function onTokenChanged(listener: () => void) { tokenListeners.add(listener); return () => { tokenListeners.delete(listener); }; }
 export function accessExpiresAt() { return expiresAt; }
 export function cancelPendingAuth() { generation++; renewal = null; }
+// Refresh rotates the bearer within this operation; login/logout start another.
+export function getAuthOperation() { return generation; }
 function notifyToken() { tokenListeners.forEach(listener => listener()); }
 export function setAccessToken(token: string | null) { credential = token; account = null; expiresAt = null; generation++; renewal = null; notifyToken(); }
 function serialized<T>(action: () => Promise<T>): Promise<T> {
@@ -49,15 +51,39 @@ export function refreshSession(): Promise<TokenResponse> {
   void pending.finally(() => { if (renewal === pending) renewal = null; }).catch(() => {});
   return pending;
 }
-export function loginSession(email: string, password: string) {
+export interface MfaChallenge { mfa_required: true; challenge: string; enrollment_required: boolean }
+export interface RecoveryChallenge { recovery_required: true; challenge: string; enrollment_required: true }
+export type LoginResult = TokenResponse | MfaChallenge;
+export function loginSession(email: string, password: string): Promise<LoginResult> {
   setAccessToken(null); const started = generation;
   return serialized(async () => {
     if (generation !== started) throw new ApiError(0, 'Your session changed. Please try again.');
-    return acceptToken(await api<TokenResponse>('/auth/login', { method: 'POST', body: { email, password }, auth: false }), started);
+    const result = await api<LoginResult>('/auth/login', { method: 'POST', body: { email, password }, auth: false });
+    if (generation !== started) throw new ApiError(0, 'Your session changed. Please try again.');
+    if ('mfa_required' in result && result.mfa_required === true && typeof result.challenge === 'string' && typeof result.enrollment_required === 'boolean') return result;
+    return acceptToken(result as TokenResponse, started);
+  });
+}
+export function completeMfa(path: '/auth/mfa/verify' | '/auth/mfa/confirm', body: unknown): Promise<TokenResponse | RecoveryChallenge> {
+  const started = generation;
+  return serialized(async () => {
+    if (generation !== started) throw new ApiError(0, 'Your session changed. Please try again.');
+    const result = await api<TokenResponse | RecoveryChallenge>(path, { method: 'POST', body, auth: false });
+    if (generation !== started) { await api<void>('/auth/logout', { method: 'POST', auth: false }); throw new ApiError(0, 'Your session changed. Please try again.'); }
+    if ('recovery_required' in result && result.recovery_required === true && typeof result.challenge === 'string' && result.enrollment_required === true) return result;
+    return acceptToken(result as TokenResponse, started);
+  });
+}
+export function changePasswordSession(current_password: string, new_password: string) {
+  const started = generation;
+  return serialized(async () => {
+    if (generation !== started) throw new ApiError(0, 'Your session changed. Please try again.');
+    return acceptToken(await api<TokenResponse>('/auth/password-change', { method: 'POST', body: { current_password, new_password } }), started);
   });
 }
 const channel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('what-not-session') : null;
 if (channel) channel.onmessage = event => { if (event.data === 'logout') invalidate(); };
+export function abandonMfaSession() { invalidate(); return logoutSession(); }
 export function logoutSession() {
   setAccessToken(null); channel?.postMessage('logout');
   return serialized(() => api<void>('/auth/logout', { method: 'POST', auth: false }));
@@ -88,13 +114,14 @@ const messages: Record<number,string> = {
 const allowedFields = new Set(['name','email','phone','password','role','shop_name','description','latitude','longitude','price','stock_quantity','category','delivery_radius_km','image_url','rejection_reason','label','address_line1','address_line2','city','state','pincode','is_default','status']);
 // Tokenize JSON strings/numbers together so digits inside quoted text are untouched.
 // Preserve unsafe integer literals before JSON.parse can round them, then normalize IDs.
-export function parseJson(text: string): unknown {
+export function parseJson(text: string, documentIdentifiers = false): unknown {
   const exact = text.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, value => {
     if (!value.startsWith('"') && /^-?\d+$/.test(value) && !Number.isSafeInteger(Number(value))) return `"${value}"`;
     return value;
   });
   return JSON.parse(exact, (key, value) => {
     if ((key === 'id' || (key.endsWith('_id') && key !== 'upi_id')) && (typeof value === 'number' || typeof value === 'string')) {
+      if (documentIdentifiers && key === 'id' && typeof value === 'string' && (/^[a-f0-9]{32}$/.test(value) || /^[a-z][a-z0-9_-]{1,47}$/.test(value))) return value;
       const id = String(value);
       if (!/^[1-9]\d*$/.test(id) || BigInt(id) > 9223372036854775807n) throw new Error('Invalid identifier');
       return id;
@@ -119,17 +146,17 @@ export async function api<T>(path: string, { method = 'GET', body, bodyText, aut
   const started = generation;
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
-  const cookieAuth = /^\/auth\/(login|refresh|logout|password-recovery\/(request|verify|reset))$/.test(path);
+  const cookieAuth = /^\/auth\/(login|refresh|logout|password-recovery\/(request|verify|reset)|mfa\/(enroll|confirm|verify|reauth|reset)|password-change)$/.test(path);
   if (cookieAuth) headers.set('X-WhatNot-CSRF', '1');
   let response: Response;
   let raw: string;
   try {
     response = await fetch(`${base}${path}`, { method, headers, body: bodyText ?? (body === undefined ? undefined : JSON.stringify(body)), signal, cache: 'no-store', credentials: cookieAuth ? 'include' : 'omit' });
-    if (auth && token && response.status === 401 && generation === started) {
+    if (auth && token && response.status === 401 && generation === started && !cookieAuth) {
       if (credential === token) await refreshSession();
       if (generation !== started) throw new ApiError(0, 'Your session changed. Please try again.');
       headers.set('Authorization', `Bearer ${credential}`);
-      response = await fetch(`${base}${path}`, { method, headers, body: bodyText ?? (body === undefined ? undefined : JSON.stringify(body)), signal, cache: 'no-store', credentials: 'omit' });
+      response = await fetch(`${base}${path}`, { method, headers, body: bodyText ?? (body === undefined ? undefined : JSON.stringify(body)), signal, cache: 'no-store', credentials: cookieAuth ? 'include' : 'omit' });
     }
     raw = await response.text();
   } catch (error) {
@@ -138,7 +165,7 @@ export async function api<T>(path: string, { method = 'GET', body, bodyText, aut
   }
   if (auth && generation !== started) throw new ApiError(0, 'Your session changed. Please try again.');
   let data: unknown;
-  try { data = raw ? parseJson(raw) : undefined; }
+  try { data = raw ? parseJson(raw, /^\/(?:sellers\/me\/documents|admin\/documents)(?:[/?]|$)/.test(path)) : undefined; }
   catch { if (response.ok) throw new ApiError(0, 'The API returned an invalid response. Please try again.'); }
   if (!response.ok) {
     if (auth && token && response.status === 401) { setAccessToken(null); unauthorizedListeners.forEach(listener => listener()); }

@@ -9,12 +9,14 @@ import { sellerBusinessApi } from '../api/sellerBusiness';
 vi.mock('../components/SellerPlatformFeedback',()=>({SellerPlatformFeedback:()=>null}));
 vi.mock('../components/SellerSetupChecklist',()=>({SellerSetupChecklist:()=>null}));
 vi.mock('../state/AuthContext',()=>({useAuth:()=>({user:{id:'1',name:'Test seller',role:'SELLER'},logout:vi.fn()})}));
-vi.mock('../state/SellerBusinessContext',()=>({useSellerBusiness:()=>({business:{details:{business_name:'Test business'},media:{},capabilities:['PRODUCT','SERVICE'],is_verified:false,onboarding_complete:true},loading:false,error:'',reload:vi.fn()})}));
+const policy=vi.hoisted(()=>({seller_only_beta:false,commercial_actions_allowed:true}));
+vi.mock('../state/SellerBusinessContext',()=>({useSellerBusiness:()=>({business:{...policy,details:{business_name:'Test business'},media:{},capabilities:['PRODUCT','SERVICE'],is_verified:false,onboarding_complete:true},loading:false,error:'',reload:vi.fn()})}));
 vi.mock('../api/client',async original=>({...await original<typeof import('../api/client')>(),api:vi.fn().mockResolvedValue({count:0})}));
-vi.mock('../api/creative',()=>({creativeApi:{own:vi.fn(),provider:vi.fn(),rfqs:vi.fn(),engagements:vi.fn()}}));
+vi.mock('../api/creative',()=>({creativeApi:{own:vi.fn(),provider:vi.fn(),rfqs:vi.fn(),engagements:vi.fn(),responses:vi.fn()}}));
 vi.mock('../api/sellerBusiness',async original=>({...await original<typeof import('../api/sellerBusiness')>(),sellerBusinessApi:{summary:vi.fn()}}));
 beforeEach(()=>{
- vi.clearAllMocks();
+ vi.clearAllMocks();policy.seller_only_beta=false;policy.commercial_actions_allowed=true;
+ vi.mocked(creativeApi.responses).mockResolvedValue([]);
  vi.mocked(creativeApi.own).mockImplementation(async(_offset,domain)=>domain==='CREATIVE'?[{id:'2',provider_id:'1',title:'Existing editing service',description:'Existing description',category:'Video Editing',pricing:'STARTING',amount:'500.00',currency:'INR',remote:true,locality:null,portfolio:[],is_active:true,status:'PENDING',rejection_reason:null,domain:'CREATIVE'}]:[]);
  vi.mocked(creativeApi.provider).mockResolvedValue({id:'1',user_id:'1',display_name:'Test provider',bio:'Existing profile'});
  vi.mocked(creativeApi.rfqs).mockResolvedValue([]);vi.mocked(creativeApi.engagements).mockResolvedValue([]);
@@ -48,4 +50,18 @@ it('keeps one seller Notifications destination and the logout control',async()=>
  expect(await screen.findAllByRole('link',{name:/Notifications/})).toHaveLength(1);
  expect(screen.getByRole('button',{name:'Log out'})).toBeInTheDocument();
  expect(within(screen.getByRole('navigation',{name:'Workspace navigation'})).getByRole('link',{name:'Product Business'})).toHaveAttribute('href','/seller/products');
+});
+
+it('keeps seller-only navigation inside the seller workspace',()=>{
+ policy.seller_only_beta=true;
+ render(<MemoryRouter><DashboardShell role="seller"><h1>Seller</h1></DashboardShell></MemoryRouter>);
+ expect(screen.getByRole('link',{name:'Back to seller dashboard'})).toHaveAttribute('href','/seller');
+ expect(screen.queryByRole('link',{name:'Back to marketplace'})).not.toBeInTheDocument();
+});
+it('disables new quotation submission for an unapproved business',async()=>{
+ policy.commercial_actions_allowed=false;
+ vi.mocked(creativeApi.rfqs).mockImplementation(async(_offset,domain)=>domain==='CREATIVE'?[{id:'8',listing_id:'2',buyer_id:'3',brief:'Synthetic enquiry'}]:[]);
+ render(<MemoryRouter><SellerServices mode="messages"/></MemoryRouter>);
+ expect(await screen.findByRole('button',{name:'Send quote'})).toBeDisabled();
+ expect(screen.getByText('Business approval is required to send new quotations.')).toBeInTheDocument();
 });

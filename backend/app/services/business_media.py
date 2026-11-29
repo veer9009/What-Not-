@@ -7,6 +7,7 @@ from app.core.security import signing_key
 from app.models import User
 from app.models.seller_business import SellerBusiness
 from app.services.seller_business import BusinessService
+from app.services.business_review import invalidate_business_review
 from app.services.operations import write_operation
 from app.storage.product_images import normalize_image,new_image_key,get_image_storage
 
@@ -35,13 +36,17 @@ class BusinessMediaService:
         row=self.owned(actor);key=new_image_key()
         get_image_storage(self.settings).put(key,normalize_image(raw))
         row.media=(row.media or {})|{slot:key}
+        invalidate_business_review(self.session,actor,'PHOTO_EDITED',force=True)
         return BusinessService(self.session,self.settings).view(actor,row)
     @write_operation
     def remove(self,actor,slot):
-        row=self.owned(actor);row.media={k:v for k,v in (row.media or {}).items() if k!=slot}
+        row=self.owned(actor)
+        changed=slot in (row.media or {})
+        row.media={k:v for k,v in (row.media or {}).items() if k!=slot}
+        if changed:invalidate_business_review(self.session,actor,'PHOTO_REMOVED',force=True)
         return BusinessService(self.session,self.settings).view(actor,row)
     def read(self,owner,slot,key):
-        row=self.session.scalar(select(SellerBusiness).join(User).where(SellerBusiness.user_id==owner,User.is_active.is_(True),User.role=='SELLER'))
+        row=self.session.scalar(select(SellerBusiness).join(User,User.id==SellerBusiness.user_id).where(SellerBusiness.user_id==owner,User.is_active.is_(True),User.role=='SELLER'))
         if row is None or (row.media or {}).get(slot)!=key:raise HTTPException(404,'Business image unavailable')
         try:return get_image_storage(self.settings).get(key)
         except FileNotFoundError:raise HTTPException(404,'Business image unavailable') from None

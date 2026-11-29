@@ -1,12 +1,14 @@
+import { AdminMfa } from './AdminMfa';
+import type { MfaChallenge } from '../api/client';
 import { CollectionNotice } from '../components/LegalNavigation';
 import { LoginDiscoveryPanel } from '../components/LoginDiscoveryPanel';
 import '../styles/login-discovery.css';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Logo } from '../components/Shared';
 import { ErrorNotice, Field } from '../components/ApiStates';
 import { authApi } from '../api/auth';
-import { ApiError, errorMessage } from '../api/client';
+import { ApiError, errorMessage, getAccessToken, onTokenChanged } from '../api/client';
 import { roleHome, useAuth } from '../state/AuthContext';
 import { useMounted } from '../state/useMounted';
 import type { Registration } from '../api/types';
@@ -15,10 +17,12 @@ export function LoginPage({administration=false}:{administration?:boolean}){
   const {role}=useParams();const nav=useNavigate();const auth=useAuth();const mounted=useMounted();
   const [query]=useSearchParams();const services=!administration&&query.get('intent')==='services';
   const destination=(accountRole:Parameters<typeof roleHome>[0])=>services&&accountRole!=='ADMIN'?(accountRole==='SELLER'?'/seller/creative':'/register?intent=services'):roleHome(accountRole);
-  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [error,setError]=useState('');const [fields,setFields]=useState<Record<string,string>>({});const [busy,setBusy]=useState(false);
+  const [challenge,setChallenge]=useState<MfaChallenge|null>(null);const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [error,setError]=useState('');const [fields,setFields]=useState<Record<string,string>>({});const [busy,setBusy]=useState(false);
+  useEffect(()=>{if(!challenge)return;return onTokenChanged(()=>{if(!getAccessToken())setChallenge(null);});},[challenge]);
   if(!administration&&role!==undefined&&!roles.includes(role))return <Navigate to="/login" replace/>;
   if(auth.user)return <Navigate to={destination(auth.user.role)} replace/>;
-  async function submit(event:FormEvent){event.preventDefault();if(busy)return;const submittedPassword=password;setPassword('');if(!email.trim()||!submittedPassword){setError('Enter your email and password to continue.');return;}setBusy(true);setError('');setFields({});try{const current=await auth.login(email,submittedPassword);if(mounted.current)nav(destination(current.role),{replace:true});}catch(reason){if(mounted.current){setError(errorMessage(reason));if(reason instanceof ApiError)setFields(reason.fields);}}finally{if(mounted.current)setBusy(false);}}
+  async function submit(event:FormEvent){event.preventDefault();if(busy)return;const submittedPassword=password;setPassword('');if(!email.trim()||!submittedPassword){setError('Enter your email and password to continue.');return;}setBusy(true);setError('');setFields({});try{const current=await auth.login(email,submittedPassword);if(mounted.current){if('mfa_required' in current)setChallenge(current);else nav(destination(current.role),{replace:true});}}catch(reason){if(mounted.current){setError(errorMessage(reason));if(reason instanceof ApiError)setFields(reason.fields);}}finally{if(mounted.current)setBusy(false);}}
+  if(challenge)return <main id="main-content" tabIndex={-1} className="login-page"><div className="login-form-wrap"><AdminMfa initial={challenge} onCancel={()=>setChallenge(null)} onComplete={async(accepted)=>{const current=await auth.completeLogin(accepted);if(mounted.current)nav(destination(current.role),{replace:true});}}/></div></main>;
   const loginForm = <form onSubmit={submit} noValidate>
     {administration?<><h1>What Not? Administration</h1><p>Authorized administrators only</p></>:<><h2>Welcome back</h2><p>Use your registered email and password.</p></>}
     <Field label={administration?'Email':'Email address'} name="email" type="email" value={email} onChange={setEmail} maxLength={320} error={fields.email}/>

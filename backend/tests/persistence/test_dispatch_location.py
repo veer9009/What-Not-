@@ -43,7 +43,8 @@ def test_inactive_and_admin_cannot_set_dispatch(auth_client, records, db):
     user.role = 'ADMIN'
     db.flush()
     assert auth_client.patch(PATH, json=POINT, headers=headers).status_code == 401
-    headers = bearer(user.id)
+    from synthetic_admin_mfa import synthetic_admin_session
+    headers = synthetic_admin_session(auth_client,db,user)
     assert auth_client.patch(PATH, json=POINT, headers=headers).status_code == 403
     user.role = 'SELLER'
     user.is_active = False

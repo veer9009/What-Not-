@@ -20,7 +20,8 @@ def test_platform_feedback_private_upsert_ownership_and_admin_access(auth_client
     assert auth_client.put(path,headers=ha,json={'rating':3,'comment':'Updated synthetic feedback'}).status_code==200
     assert auth_client.get(path,headers=ha).json()['rating']==3
     assert auth_client.get(path+'/review',headers=ha).status_code==403
-    review=auth_client.get(path+'/review',headers=bearer(admin.id))
+    from synthetic_admin_mfa import synthetic_admin_session
+    review=auth_client.get(path+'/review',headers=synthetic_admin_session(auth_client,db,admin))
     assert review.status_code==200 and any(row['user_id']==str(a.id) for row in review.json())
     assert auth_client.put(path,headers=bearer(records['buyer'].id),json={'rating':5}).status_code==403
 

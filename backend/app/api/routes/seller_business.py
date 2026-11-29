@@ -1,12 +1,13 @@
-from typing import Literal
-from fastapi import APIRouter, Request, Response, HTTPException
+from typing import Annotated, Literal
+from fastapi import APIRouter, Request, Response, HTTPException, Depends,Query
+from app.api.contracts import IdentifierPath
 from datetime import datetime, timezone
 from pydantic import Field
 from app.schemas.common import ContractModel
-from app.api.dependencies import Seller, Admin, TransactionSession
+from app.api.dependencies import Seller, Admin, TransactionSession, require_verified_business_reviewer,get_access_subject
 from app.schemas.seller_business import BusinessInput
 from app.services.seller_business import BusinessService
-from app.schemas.seller_availability import AvailabilityInput,BookingInput
+from app.schemas.seller_availability import AvailabilityInput,BookingInput,BookingRescheduleInput,BookingCancelInput
 from app.services.seller_availability import AvailabilityService
 from datetime import date
 
@@ -28,6 +29,14 @@ def get_business(user:Seller,session:TransactionSession,request:Request):
 def save_business(data:BusinessInput,user:Seller,session:TransactionSession,request:Request):
     return BusinessService(session,request.app.state.settings).save(user.id,data)
 
+class PauseInput(ContractModel):
+    paused:bool=Field(strict=True)
+    expected_version:int=Field(strict=True,ge=0)
+
+@router.put('/state')
+def set_business_state(data:PauseInput,user:Seller,session:TransactionSession,request:Request,subject:dict=Depends(get_access_subject)):
+    return BusinessService(session,request.app.state.settings).set_paused(user.id,data.paused,data.expected_version,subject['sid'])
+
 @router.get('/summary')
 def summary(user:Seller,session:TransactionSession,period:Literal['week','month','year','lifetime']='lifetime'):
     return BusinessService(session).summary(user.id,period)
@@ -43,13 +52,15 @@ def seller_financials(user:Seller,session:TransactionSession):
 @router.get('/availability')
 def availability(user:Seller,session:TransactionSession,date:date|None=None):return AvailabilityService(session).get(user.id,date)
 @router.put('/availability')
-def set_availability(data:AvailabilityInput,user:Seller,session:TransactionSession):return AvailabilityService(session).save(user.id,data)
+def set_availability(data:AvailabilityInput,user:Seller,session:TransactionSession,subject:dict=Depends(get_access_subject)):return AvailabilityService(session).save(user.id,data,subject['sid'])
 @router.get('/bookings')
-def bookings(user:Seller,session:TransactionSession):return AvailabilityService(session).bookings(user.id)
+def bookings(user:Seller,session:TransactionSession,offset:int=Query(0,ge=0,le=100000),limit:int=Query(50,ge=1,le=100)):return AvailabilityService(session).bookings(user.id,offset,limit)
 @router.post('/bookings')
-def schedule(data:BookingInput,user:Seller,session:TransactionSession):return AvailabilityService(session).schedule(user.id,data)
+def schedule(data:BookingInput,user:Seller,session:TransactionSession,subject:dict=Depends(get_access_subject)):return AvailabilityService(session).schedule(user.id,data,subject['sid'])
+@router.put('/bookings/{booking_id}')
+def reschedule_booking(booking_id:IdentifierPath,data:BookingRescheduleInput,user:Seller,session:TransactionSession,subject:dict=Depends(get_access_subject)):return AvailabilityService(session).reschedule(user.id,booking_id,data,subject['sid'])
 @router.post('/bookings/{booking_id}/cancel')
-def cancel_booking(booking_id:int,user:Seller,session:TransactionSession):return AvailabilityService(session).cancel(user.id,booking_id)
+def cancel_booking(booking_id:IdentifierPath,data:BookingCancelInput,user:Seller,session:TransactionSession,subject:dict=Depends(get_access_subject)):return AvailabilityService(session).cancel(user.id,booking_id,data.expected_schedule_key,subject['sid'])
 
 class GstInput(ContractModel):
     gstin:str=Field(max_length=15)
@@ -107,12 +118,19 @@ class GstApproval(ContractModel):
     eligibility_status:Literal['APPROVED','REJECTED']
     evidence_reference:str=Field(min_length=10,max_length=1000)
 
+from app.services.business_review import VerifiedReviewAuthority, lock_business_parties
+
 @router.post('/admin/{seller_user_id}/gst-review')
-def review_gst(seller_user_id:int,data:GstApproval,user:Admin,session:TransactionSession):
+def review_gst(seller_user_id:int,data:GstApproval,user:Admin,session:TransactionSession,request:Request,
+        authority:Annotated[VerifiedReviewAuthority,Depends(require_verified_business_reviewer)]):
     from sqlalchemy import select
     from app.models.seller_business import SellerBusiness
     from app.models.events import AuditEvent
-    row=session.scalar(select(SellerBusiness).where(SellerBusiness.user_id==seller_user_id).with_for_update())
+    from app.models import User
+    lock_business_parties(session,user.id,seller_user_id)
+    from app.services.admin_mfa import assurance
+    assurance(session,session.get(User,user.id),authority.session_id,recent=True,settings=request.app.state.settings)
+    row=session.scalar(select(SellerBusiness).where(SellerBusiness.user_id==seller_user_id).with_for_update().execution_options(populate_existing=True))
     gst=row.gst if row else {}
     if not row or gst.get('status')!='ACTIVE' or gst.get('source')!='LIVE' or gst.get('gstin')!=data.gstin or gst.get('checked_at')!=data.checked_at:
         raise HTTPException(409,'Review the current genuine active registration before approving')

@@ -7,11 +7,12 @@ from app.services.operations import write_operation
 from app.services.errors import ProductNotFound
 from app.services.mappers import safe_product_image_url
 from app.services.discovery import has_current_public_consent
+from app.services.business_review import approval_clause
 
 class WishlistService:
     def __init__(self,session,settings=None):self.session=session;self.settings=settings
     def _product(self,product_id):
-        product=self.session.scalar(select(Product).join(SellerProfile).join(User,SellerProfile.user_id==User.id).where(Product.id==product_id,Product.status=='APPROVED',Product.is_active.is_(True),User.is_active.is_(True),User.role=='SELLER',SellerProfile.dispatch_location_confirmed_at.is_not(None)))
+        product=self.session.scalar(select(Product).join(SellerProfile).join(User,SellerProfile.user_id==User.id).where(Product.id==product_id,Product.status=='APPROVED',Product.is_active.is_(True),User.is_active.is_(True),User.role=='SELLER',SellerProfile.dispatch_location_confirmed_at.is_not(None),approval_clause(SellerProfile.user_id)))
         return product if product is not None and has_current_public_consent(product.seller) else None
     def list(self,buyer_id):
         require_user(self.session,buyer_id,role='BUYER');items=[]

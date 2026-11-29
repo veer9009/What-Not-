@@ -3,6 +3,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select, String
 from app.models.user import User
+from app.services.business_review import require_business_approved
 from app.models.property import PropertyProfile, PropertyListing, PropertyEnquiry, PropertyVisit, SavedProperty, PropertyReport
 
 def now(): return datetime.now(timezone.utc)
@@ -54,6 +55,7 @@ class PropertyService:
         self.actor(user,'SELLER')
         if p.creator_id!=user.id: fail(404)
     def available(self,p):
+        require_business_approved(self.s,p.creator_id)
         owner=self.s.scalar(select(User).where(User.id==p.creator_id).execution_options(populate_existing=True))
         if p.status!='APPROVED' or p.expires_at<=now() or not owner.is_active: fail()
     def event(self,recipient,kind,entity,id):
@@ -107,6 +109,7 @@ class PropertyService:
         return p
     def moderate(self,user,id,data):
         p=self.guard(user,id,'ADMIN')
+        if data.status=='APPROVED':require_business_approved(self.s,p.creator_id)
         if p.status=='SOLD' or (data.status=='APPROVED' and p.status!='PENDING'):fail()
         if data.status=='APPROVED' and data.expected_updated_at!=p.updated_at:fail()
         if data.status in ['REJECTED','HIDDEN'] and not (data.reason and data.reason.strip()):fail(422)
@@ -119,7 +122,7 @@ class PropertyService:
     def reply(self,user,id,message):
         e=self.s.get(PropertyEnquiry,id)
         if not e:fail(404)
-        p=self.guard(user,e.property_id,'SELLER',participants=(e.buyer_id,));self.s.refresh(e);self.own(user,p);self.available(p)
+        p=self.guard(user,e.property_id,'SELLER',participants=(e.buyer_id,));self.s.refresh(e);self.own(user,p)
         if e.status!='OPEN':fail()
         e.response=message;self.event(e.buyer_id,'PROPERTY_REPLY','property_enquiry',e.id);return e
     def visit(self,user,id,date):
@@ -133,6 +136,7 @@ class PropertyService:
         owner=p.creator_id==user.id and user.role=='SELLER';buyer=v.buyer_id==user.id and user.role=='BUYER'
         if not(owner or buyer):fail(404)
         if data.action=='CANCEL' and v.status in ['PENDING','ALTERNATE','CONFIRMED','SUSPENDED']:v.status='CANCELLED'
+        elif owner and data.action=='REJECT' and v.status in ['PENDING','ALTERNATE','SUSPENDED']:v.status='REJECTED'
         else:
             self.available(p)
             if data.action in ['ACCEPT','ACCEPT_ALTERNATE','RECONFIRM'] and v.scheduled_at<=now():fail()

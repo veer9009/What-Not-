@@ -22,7 +22,8 @@ with psycopg.connect(host='127.0.0.1',port=5432,dbname=url.database,user=url.use
     assert connection.execute('SELECT current_database(),host(inet_server_addr()),inet_server_port()').fetchone()==('whatnot_app_dev','127.0.0.1',5432)
     from app.db.schema import EXPECTED_REVISION
     assert connection.execute('SELECT version_num FROM alembic_version').fetchall()==[(EXPECTED_REVISION,)]
-settings.beta_allowed_emails=sorted(set(settings.beta_allowed_emails)|{'seller-local-20261128@example.com','buyer-local-20261128@example.com','seller-browser-20261128@example.com'})
+if not settings.seller_only_beta_enabled:
+    settings.beta_allowed_emails=sorted(set(settings.beta_allowed_emails)|{'seller-local-20261128@example.com','buyer-local-20261128@example.com','seller-browser-20261128@example.com'})
 settings.cors_origins=sorted(set(settings.cors_origins)|{'http://127.0.0.1:5173','http://localhost:5173'})
 app=create_app(settings)
 if __name__=='__main__':

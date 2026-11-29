@@ -39,6 +39,8 @@ def test_0009_restores_existing_seller_profile_without_backfilling_consent(fresh
             profile = response.json()
             assert profile['shop_name'] == 'Legacy shop'
             assert profile['public_discovery_confirmed_at'] is None
+            # Current writes additionally require the current business-review schema.
+            command.upgrade(config, 'head')
             assert client.patch('/api/v1/sellers/me',
                                 json={'shop_name': 'Updated shop'}).status_code == 200
             assert client.get('/api/v1/sellers/me').json()['shop_name'] == 'Updated shop'

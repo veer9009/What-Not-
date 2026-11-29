@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import select, or_
 from app.api.dependencies import Buyer, Seller, Admin, CurrentUser, TransactionSession
 from app.api.contracts import IdentifierPath
 from app.models.property import PropertyListing, PropertyReport, SavedProperty
 from app.models.user import User
+from app.services.business_review import approval_clause, require_business_approved
 from app.schemas.property import PropertyCreate, PropertyProfileInput, MessageInput, VisitCreate, VisitAction, ModerationInput, ReportInput, DispositionInput, SaveInput, LocationInput
 from app.services.properties import PropertyService, now
 router=APIRouter(prefix='/properties',tags=['Properties'])
@@ -11,7 +12,7 @@ def record(row): return {c.name:getattr(row,c.name) for c in row.__table__.colum
 def service(session,request):return PropertyService(session,request.app.state.settings.property_reconfirmation_days)
 @router.get('')
 def browse(session:TransactionSession,offset:int=Query(0,ge=0),limit:int=Query(30,ge=1,le=100),category:str|None=None,locality:str|None=None,q:str|None=Query(None,max_length=120)):
-    query=select(PropertyListing).join(User,User.id==PropertyListing.creator_id).where(PropertyListing.status=='APPROVED',PropertyListing.expires_at>now(),User.is_active.is_(True))
+    query=select(PropertyListing).join(User,User.id==PropertyListing.creator_id).where(PropertyListing.status=='APPROVED',PropertyListing.expires_at>now(),User.is_active.is_(True),approval_clause(PropertyListing.creator_id))
     if category:query=query.where(PropertyListing.category==category)
     if locality:query=query.where(PropertyListing.locality.ilike('%'+locality[:120]+'%'))
     if q and q.strip():
@@ -28,7 +29,7 @@ def mine(user:Seller,session:TransactionSession,offset:int=Query(0,ge=0),limit:i
     return [PropertyService(session).public(p) for p in session.scalars(select(PropertyListing).where(PropertyListing.creator_id==user.id).order_by(PropertyListing.id.desc()).offset(offset).limit(limit))]
 @router.get('/saved')
 def saved(user:Buyer,session:TransactionSession,offset:int=Query(0,ge=0),limit:int=Query(30,ge=1,le=100)):
-    q=select(PropertyListing).join(SavedProperty,SavedProperty.property_id==PropertyListing.id).join(User,User.id==PropertyListing.creator_id).where(SavedProperty.buyer_id==user.id,PropertyListing.status=='APPROVED',PropertyListing.expires_at>now(),User.is_active.is_(True)).order_by(SavedProperty.id.desc()).offset(offset).limit(limit)
+    q=select(PropertyListing).join(SavedProperty,SavedProperty.property_id==PropertyListing.id).join(User,User.id==PropertyListing.creator_id).where(SavedProperty.buyer_id==user.id,PropertyListing.status=='APPROVED',PropertyListing.expires_at>now(),User.is_active.is_(True),approval_clause(PropertyListing.creator_id)).order_by(SavedProperty.id.desc()).offset(offset).limit(limit)
     return [PropertyService(session).public(p) for p in session.scalars(q)]
 @router.get('/requests')
 def requests(user:CurrentUser,session:TransactionSession,offset:int=Query(0,ge=0),limit:int=Query(30,ge=1,le=100)):return PropertyService(session).requests(user,offset,limit)
@@ -51,7 +52,11 @@ def create(data:PropertyCreate,user:Seller,session:TransactionSession,request:Re
     s=service(session,request);return s.public(s.create(user,data))
 @router.get('/{id}')
 def detail(id:IdentifierPath,session:TransactionSession):
-    s=PropertyService(session);p=s.get(id);s.available(p);return s.public(p)
+    p=session.scalar(select(PropertyListing).join(User,User.id==PropertyListing.creator_id).where(
+        PropertyListing.id==id,PropertyListing.status=='APPROVED',PropertyListing.expires_at>now(),
+        User.is_active.is_(True),approval_clause(PropertyListing.creator_id)))
+    if p is None:raise HTTPException(404,'Property unavailable')
+    return PropertyService(session).public(p)
 @router.patch('/{id}')
 def edit(id:IdentifierPath,data:PropertyCreate,user:Seller,session:TransactionSession):
     s=PropertyService(session);return s.public(s.update(user,id,data))

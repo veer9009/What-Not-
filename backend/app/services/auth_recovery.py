@@ -172,5 +172,7 @@ class PasswordRecoveryService:
             .order_by(AuthSession.id).with_for_update()).all()
         for family in families:
             family.revoked_at = family.revoked_at or now
+        from app.models.admin_mfa import AdminMfaChallenge
+        self.session.execute(update(AdminMfaChallenge).where(AdminMfaChallenge.user_id==user.id,AdminMfaChallenge.used_at.is_(None)).values(used_at=now))
         logger.info('password_recovery_reset_completed')
         return True

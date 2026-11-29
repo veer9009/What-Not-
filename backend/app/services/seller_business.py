@@ -2,12 +2,14 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy import select, func
-from app.models import SellerProfile, Product, Order
+from app.models import User, SellerProfile, Product, Order
 from app.models.creative import CreativeProvider, CreativeListing, CreativeReview, CreativeEngagement, CreativeRFQ
 from app.models.seller_business import SellerBusiness
 from app.schemas.seller_business import BusinessInput, PRODUCT_CATEGORIES, SERVICE_CATEGORIES
 from app.services.users import require_user
 from app.services.operations import write_operation
+
+from app.services.business_review import review_view, record_change, invalidate_business_review
 
 IST=timezone(timedelta(hours=5,minutes=30))
 
@@ -49,15 +51,34 @@ class BusinessService:
         shop=self.session.scalar(select(SellerProfile).where(SellerProfile.user_id==actor))
         defaults=BusinessInput(owner_name=user.name,phone=user.phone,contact_email=user.email,business_name=shop.shop_name if shop else '',description=shop.description or '' if shop else '').model_dump(mode='json')
         details=defaults|(row.details if row else {})
+        paused=bool(details.pop('business_paused',False))
         eligible=self.nationwide_eligible(row)
         if details.get('visibility')=='NATIONWIDE' and not eligible:details=details|{'visibility':'LOCAL'}
         return dict(details=details,nationwide_eligible=eligible,capabilities=self.capabilities(actor,details),is_verified=bool(shop and shop.is_verified),
-                    onboarding_complete=bool(details.get('submit_for_review')),gst=row.gst if row else {},media=self.media_view(row),updated_at=row.updated_at if row else None)
+                    onboarding_complete=bool(details.get('submit_for_review')),gst=row.gst if row else {},media=self.media_view(row),updated_at=row.updated_at if row else None,
+                    review=review_view(row),paused=paused,commercial_actions_allowed=bool(row and row.review_status=='APPROVED' and not paused),
+                    seller_only_beta=bool(self.settings and self.settings.seller_only_beta_enabled))
     def media_view(self,row):
         if not row or not self.settings or not row.media:return {}
         from app.services.business_media import business_media_url
         return {slot:business_media_url(row.user_id,slot,key,self.settings) for slot,key in (row.media or {}).items()}
     def get(self,actor):return self.view(actor,self.row(actor))
+    @write_operation
+    def set_paused(self,actor,paused,expected_version,sid=None):
+        if type(paused) is not bool or type(expected_version) is not int:raise HTTPException(422,'A pause state and current version are required')
+        row=self.row(actor,True)
+        if sid is not None:
+            from app.services.refresh_sessions import RefreshSessionService
+            if not RefreshSessionService(self.session).valid(sid,self.session.get(User,actor)):
+                raise HTTPException(401,'Invalid authentication credentials')
+        if row is None:raise HTTPException(409,'Save your business profile first')
+        if row.review_version!=expected_version:raise HTTPException(409,'Business changed; reload before changing its pause state')
+        if not paused and row.review_status!='APPROVED':raise HTTPException(409,'Current business approval is required to reactivate selling')
+        if bool((row.details or {}).get('business_paused',False))!=paused:
+            row.details=dict(row.details or {},business_paused=paused)
+            record_change(self.session,row,actor,row.review_status,'BUSINESS_PAUSED' if paused else 'BUSINESS_REACTIVATED')
+            self.session.flush()
+        return self.view(actor,row)
     @write_operation
     def save(self,actor,data):
         data=BusinessInput.model_validate(data)
@@ -66,9 +87,23 @@ class BusinessService:
         row=self.row(actor,True)
         if data.visibility=='NATIONWIDE' and not self.nationwide_eligible(row):raise HTTPException(409,'Active GST, ownership and eligibility approval are required')
         if row is None:row=SellerBusiness(user_id=actor,details={},gst={},media={});self.session.add(row)
+        self.session.flush()
         old=row.details or {}
+        previous=row.review_status
+        ignored={'onboarding_step','submit_for_review','public_discovery_opt_in','visibility'}
+        incoming=data.model_dump(mode='json')
+        changed=any(old.get(k)!=v for k,v in incoming.items() if k not in ignored)
+        submitting=data.submit_for_review and previous in {'DRAFT','REJECTED'}
+        if previous!='SUSPENDED' and (submitting or previous=='APPROVED' and changed):
+            row.review_status='PENDING_REVIEW'
+            row.submitted_at=datetime.now(timezone.utc)
+            row.review_reason=None;row.reviewer_id=None;row.reviewed_at=None
+        if changed or submitting:
+            record_change(self.session,row,actor,previous,'SUBMITTED' if submitting else 'PROFILE_EDITED')
         # An existing capability is never silently removed by onboarding edits.
         values=data.model_dump(mode='json');values['business_types']=sorted(set(values['business_types'])|set(old.get('business_types',[])))
+        values['business_paused']=bool(old.get('business_paused',False))
+        if row.review_status!='APPROVED':values['visibility']='LOCAL'
         row.details=values
         if data.submit_for_review:
             from app.services.sellers import SellerService
@@ -85,12 +120,12 @@ class BusinessService:
                 service.set_public_discovery(actor,PublicDiscoveryConfirmation(latitude=data.latitude,longitude=data.longitude,consent=True,consent_version='public-discovery-v1'))
             # Never persist an opt-in that could silently be replayed on a future move.
             row.details=values|{'public_discovery_opt_in':False}
-            self.reach(actor,data.delivery_radius_km,data.visibility)
+            self.reach(actor,data.delivery_radius_km,values['visibility'])
         self.session.flush()
         return self.view(actor,row)
     @staticmethod
     def nationwide_eligible(row):
-        gst=row.gst if row else {}
+        gst=row.gst if row and row.review_status=='APPROVED' else {}
         try:
             verified=datetime.fromisoformat(gst.get('verified_at',''))
             age=datetime.now(timezone.utc)-verified
@@ -103,6 +138,8 @@ class BusinessService:
         row=self.row(actor,True)
         if row is None:raise HTTPException(409,'Save your business profile first')
         if visibility=='NATIONWIDE' and not self.nationwide_eligible(row):raise HTTPException(409,'Genuine active GST and approved ownership/eligibility are required')
+        invalidate_business_review(self.session,actor,'REACH_EDITED',dict(delivery_radius_km=radius))
+        if visibility=='NATIONWIDE' and not self.nationwide_eligible(row):raise HTTPException(409,'Changed delivery reach requires business approval')
         row.details=dict(row.details,delivery_radius_km=radius,visibility=visibility)
         from app.services.products import ProductService
         products=self.session.scalars(select(Product).join(SellerProfile).where(SellerProfile.user_id==actor,Product.is_archived.is_(False),Product.delivery_radius_km!=radius).order_by(Product.id)).all()

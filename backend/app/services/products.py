@@ -9,6 +9,7 @@ from app.schemas.product import ProductCreate, ProductUpdate
 from app.services.errors import InvalidProductTransition, ProductNotFound
 from app.services.inputs import StrictBool
 from app.services.operations import write_operation
+from app.services.business_review import require_business_approved
 from app.services.sellers import owned_seller
 from app.services.users import pagination, require_user
 from app.services.validation import revalidate_patch
@@ -102,6 +103,7 @@ class ProductService:
         value = TypeAdapter(StrictBool).validate_python(is_active)
         product = self._owned_locked(actor_id, product_id)
         if product.is_archived:raise InvalidProductTransition('Deleted listings cannot be reactivated')
+        if value:require_business_approved(self.session,actor_id)
         product.is_active = value
         return product
 

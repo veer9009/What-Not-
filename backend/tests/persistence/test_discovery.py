@@ -12,6 +12,8 @@ SOURCE = {'location': {'latitude': 19.076, 'longitude': 72.8777}}
 
 @pytest.fixture
 def available(records, db):
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,records['seller_user'].id)
     records['seller'].dispatch_location_confirmed_at = datetime.now(timezone.utc)
     records['seller'].public_discovery_latitude = records['seller'].latitude
     records['seller'].public_discovery_longitude = records['seller'].longitude
@@ -121,7 +123,8 @@ def test_inactive_buyer_admin_and_other_address_are_rejected(auth_client, availa
     r['buyer'].is_active = True
     r['buyer'].role = 'ADMIN'
     db.flush()
-    assert auth_client.post(PATH, json=SOURCE, headers=bearer(r['buyer'].id)).status_code == 403
+    from synthetic_admin_mfa import synthetic_admin_session
+    assert auth_client.post(PATH, json=SOURCE, headers=synthetic_admin_session(auth_client,db,r['buyer'])).status_code == 403
     r['buyer'].role = 'BUYER'
     r['seller_user'].role = 'BUYER'
     db.flush()

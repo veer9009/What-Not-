@@ -81,7 +81,10 @@ def test_admin_moderation_and_seller_order_workflow(auth_client, db, records):
                  password_hash='test-only-hash', role='ADMIN')
     db.add(admin)
     db.flush()
-    headers = bearer(admin.id)
+    from synthetic_business_review import approved_business
+    approved_business(db,records['seller_user'].id,admin)
+    from synthetic_admin_mfa import synthetic_admin_session
+    headers = synthetic_admin_session(auth_client,db,admin)
     queue = auth_client.get('/api/v1/admin/products/pending', headers=headers)
     assert queue.status_code == 200
     product_id = records['product'].id
@@ -201,7 +204,9 @@ def test_authenticated_invalid_contracts_return_422(auth_client, db, records, me
     if path.startswith('/admin'):
         user.role = 'ADMIN'
         db.flush()
-    response = auth_client.request(method, '/api/v1' + path, headers=bearer(user.id), json=payload)
+    from synthetic_admin_mfa import synthetic_admin_session
+    headers=synthetic_admin_session(auth_client,db,user) if user.role=='ADMIN' else bearer(user.id)
+    response = auth_client.request(method, '/api/v1' + path, headers=headers, json=payload)
     assert response.status_code == 422
     assert all('input' not in error for error in response.json()['detail'])
 

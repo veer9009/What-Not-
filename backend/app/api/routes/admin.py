@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Depends
 from sqlalchemy import select, func
 
 from app.api.contracts import IdentifierPath
-from app.api.dependencies import Admin, TransactionSession
+from app.api.dependencies import Admin, TransactionSession, require_verified_business_reviewer
 from app.schemas.product import ProductRejection, ProductResponse, ProductApproval
 from app.services.moderation import ModerationService
 from app.services.mappers import product_response
@@ -89,3 +89,26 @@ def operations(user:Admin,session:TransactionSession,request:Request):
     oldest=session.scalar(select(func.min(EmailOutbox.created_at)).where(EmailOutbox.state.in_(['PENDING','LEASED'])))
     return dict(email_provider_enabled=request.app.state.settings.email_provider!='disabled',
                 outbox_counts=counts,oldest_pending_at=oldest)
+
+
+from typing import Annotated, Literal
+from pydantic import Field
+from app.schemas.common import ContractModel
+from app.models.seller_business import SellerBusiness
+from app.services.business_review import BusinessReviewService, VerifiedReviewAuthority, review_view
+
+class BusinessReviewInput(ContractModel):
+    status:Literal['APPROVED','REJECTED','SUSPENDED']
+    expected_version:int=Field(strict=True,ge=0)
+    reason:str|None=Field(default=None,min_length=1,max_length=1200)
+
+@router.get('/businesses/pending')
+def pending_businesses(user:Admin,session:TransactionSession,offset:int=Query(0,ge=0),limit:int=Query(50,ge=1,le=100)):
+    rows=session.scalars(select(SellerBusiness).where(SellerBusiness.review_status=='PENDING_REVIEW')
+        .order_by(SellerBusiness.submitted_at,SellerBusiness.user_id).offset(offset).limit(limit))
+    return [dict(user_id=str(row.user_id),details=row.details,review=review_view(row)) for row in rows]
+
+@router.post('/businesses/{seller_user_id}/review')
+def review_business(seller_user_id:IdentifierPath,data:BusinessReviewInput,session:TransactionSession,
+        authority:Annotated[VerifiedReviewAuthority,Depends(require_verified_business_reviewer)]):
+    return BusinessReviewService(session).review(authority,seller_user_id,data.expected_version,data.status,data.reason)

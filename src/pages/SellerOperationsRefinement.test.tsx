@@ -40,3 +40,20 @@ it('keeps weekly toggles, blocked days and the original save action',async()=>{
 it('shows existing bookings before the compact scheduling disclosure',async()=>{
  render(<MemoryRouter><BookingSchedulePanel engagements={[]}/></MemoryRouter>);await screen.findByRole('heading',{name:'No scheduled bookings'});const disclosure=document.querySelector('details')!;expect(disclosure.open).toBe(false);expect(disclosure.previousElementSibling?.textContent).toContain('No scheduled bookings');expect(screen.getByRole('button',{name:'Schedule booking',hidden:true})).toBeDisabled();
 });
+it('reschedules the existing booking with its expected timestamps',async()=>{
+ const booking={id:'9',engagement_id:'3',title:'Synthetic work',status:'SCHEDULED',starts_at:'2026-12-02T04:30:00Z',ends_at:'2026-12-02T05:30:00Z'};
+ vi.mocked(api).mockImplementation((async(path:string,options?:{method?:string})=>path.includes('/bookings')?(options?.method?[]:[booking]):[]) as typeof api);
+ render(<MemoryRouter><BookingSchedulePanel engagements={[]}/></MemoryRouter>);
+ fireEvent.click(await screen.findByRole('button',{name:'Reschedule booking 9'}));
+ fireEvent.change(screen.getByLabelText('New start (IST)'),{target:{value:'2026-12-02T12:00'}});
+ fireEvent.change(screen.getByLabelText('New end (IST)'),{target:{value:'2026-12-02T13:00'}});
+ fireEvent.click(screen.getByRole('button',{name:'Save rescheduled time'}));
+ await waitFor(()=>expect(api).toHaveBeenCalledWith('/sellers/me/business/bookings/9',expect.objectContaining({method:'PUT',body:expect.objectContaining({starts_at:'2026-12-02T06:30:00.000Z',ends_at:'2026-12-02T07:30:00.000Z',expected_starts_at:booking.starts_at,expected_ends_at:booking.ends_at})})));
+});
+it('cancels only the schedule generation shown in the booking card',async()=>{
+ const booking={id:'9',engagement_id:'3',schedule_key:'a8ed2343-8e86-4f48-938e-5de88dd863cb',title:'Synthetic work',status:'SCHEDULED',starts_at:'2026-12-02T04:30:00Z',ends_at:'2026-12-02T05:30:00Z'};
+ vi.mocked(api).mockImplementation((async(path:string)=>path.includes('/bookings')?[booking]:[]) as typeof api);
+ render(<MemoryRouter><BookingSchedulePanel engagements={[]}/></MemoryRouter>);
+ fireEvent.click(await screen.findByRole('button',{name:'Cancel scheduled time'}));
+ await waitFor(()=>expect(api).toHaveBeenCalledWith('/sellers/me/business/bookings/9/cancel',{method:'POST',body:{expected_schedule_key:booking.schedule_key}}));
+});

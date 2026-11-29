@@ -1,5 +1,5 @@
 import { beforeEach,expect,it,vi } from 'vitest';
-import { fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { fireEvent,render,screen,waitFor,within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { SellerBusinessProfile } from './SellerBusinessProfile';
 import { SellerGst } from '../components/SellerGst';
@@ -94,7 +94,7 @@ it('manages submitted profiles without the wizard and preserves edits after a sa
  const name=screen.getByLabelText('Business name');
  fireEvent.change(name,{target:{value:'Preserve this business name'}});
  fireEvent.submit(screen.getByRole('button',{name:'Save business profile'}).closest('form')!);
- await screen.findByRole('alert');
+ await within(name.closest('form')!).findByRole('alert');
  expect(name).toHaveValue('Preserve this business name');
  expect(sellerBusinessApi.save).toHaveBeenCalledWith(expect.objectContaining({business_name:'Preserve this business name',onboarding_step:5,submit_for_review:true}));
 });

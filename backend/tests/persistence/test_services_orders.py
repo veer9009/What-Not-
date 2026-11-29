@@ -41,6 +41,8 @@ def test_mixed_seller_order_rejected_before_any_inventory_change(db, market):
     owner = m['users'].create(UserCreate(name='Other', email='other@example.com', phone='400', password_hash=HASH, role='SELLER'))
     seller = m['sellers'].create(owner.id, SellerCreate(shop_name='Other', phone='400', latitude=0, longitude=0))
     p2 = m['products'].create(owner.id, seller.id, ProductCreate(name='Other', description='Other', price='10.00', stock_quantity=3, category='Crafts', delivery_radius_km=1))
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,owner.id)
     m['moderation'].approve(m['admin'].id, p2.id)
     m['moderation'].approve(m['admin'].id, m['product'].id)
     with pytest.raises(OwnershipError):

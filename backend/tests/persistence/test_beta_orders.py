@@ -95,6 +95,8 @@ def test_investigated_dispute_completion_does_not_restock(db, records):
 
 
 def test_expected_price_replay_returns_snapshot_before_current_price(db, records):
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,records['seller_user'].id)
     from uuid import uuid4
     from app.services.inputs import OrderPlacement
     from app.services.errors import ProductUnavailable

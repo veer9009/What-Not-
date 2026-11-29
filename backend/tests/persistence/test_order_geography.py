@@ -19,6 +19,8 @@ def bearer(user_id, **claims):
 
 @pytest.fixture
 def geographic_order(db, records):
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,records['seller_user'].id)
     records['seller'].latitude = Decimal('0')
     records['seller'].longitude = Decimal('0')
     records['seller'].dispatch_location_confirmed_at = datetime.now(timezone.utc)

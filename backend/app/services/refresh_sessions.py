@@ -91,6 +91,6 @@ class RefreshSessionService:
             locked[1].revoked_at = locked[1].revoked_at or datetime.now(timezone.utc)
 
     def valid(self, session_id, user):
-        family = self.session.get(AuthSession, session_id)
+        family = self.session.get(AuthSession, session_id, populate_existing=True)
         return family is not None and family.user_id == user.id and family.revoked_at is None \
             and family.expires_at > datetime.now(timezone.utc) and family.role == user.role

@@ -16,6 +16,8 @@ from test_authentication import auth_client
 from test_authorization import bearer
 
 def ready(db,records):
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,records['seller_user'].id)
     from app.schemas.public_discovery import PUBLIC_DISCOVERY_CONSENT_VERSION
     records['seller'].dispatch_location_confirmed_at=datetime.now(timezone.utc)
     records['seller'].public_discovery_latitude=records['seller'].latitude
@@ -55,6 +57,8 @@ def test_second_seller_failure_rolls_back_first_seller(db,records):
     seller=SellerProfile(user=user,shop_name='Second shop',phone='second',latitude='19.076000',longitude='72.877700',dispatch_location_confirmed_at=datetime.now(timezone.utc))
     product=Product(seller=seller,name='Second item',description='Second',price='20.00',stock_quantity=5,category='Crafts',delivery_radius_km=2,status='APPROVED')
     db.add_all([user,seller,product]);db.flush()
+    from synthetic_business_review import approve_commerce_owner
+    approve_commerce_owner(db,user.id)
     payload['sellers'].append(dict(seller_id=seller.id,payment_method='COD',items=[dict(product_id=product.id,quantity=1,expected_unit_price='19.00')]))
     count=db.scalar(select(func.count()).select_from(Order))
     with pytest.raises(ProductUnavailable):CheckoutService(db).create(records['buyer'].id,payload,uuid4())

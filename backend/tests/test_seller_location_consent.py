@@ -29,7 +29,9 @@ def seller_service(monkeypatch):
                                  by_user=lambda user_id: seller)
     monkeypatch.setattr(sellers, 'SellerRepository', lambda session: repository)
     monkeypatch.setattr(sellers, 'require_user', lambda *args, **kwargs: None)
-    return sellers.SellerService(None), seller
+    # Review persistence is tested in PostgreSQL; this fixture isolates consent.
+    session=SimpleNamespace(scalar=lambda statement:None)
+    return sellers.SellerService(session), seller
 
 
 def public_state(seller):

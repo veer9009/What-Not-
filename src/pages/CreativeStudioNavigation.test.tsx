@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { SellerCreativePage } from './CreativePages';
 import { creativeApi } from '../api/creative';
@@ -8,7 +8,7 @@ vi.mock('../state/AuthContext',()=>({useAuth:()=>({user:{id:'1',name:'Creator',r
 vi.mock('../api/creative',()=>({creativeApi:{own:vi.fn(),provider:vi.fn(),rfqs:vi.fn(),engagements:vi.fn(),responses:vi.fn()}}));
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 
-it('targets real provider, services, portfolio, enquiry and quotation content from its own navigation',async()=>{
+it('retains legacy content sections under the canonical seller service navigation',async()=>{
   vi.mocked(creativeApi.provider).mockResolvedValue({id:'2',user_id:'1',display_name:'Creator',bio:'Editing'});
   vi.mocked(creativeApi.own).mockResolvedValue([{id:'3',provider_id:'2',title:'Film editing',description:'Editing',category:'VFX',pricing:'FIXED',amount:'100',currency:'INR',remote:true,locality:null,portfolio:['https://example.test/film'],is_active:true,status:'APPROVED',rejection_reason:null}]);
   vi.mocked(creativeApi.rfqs).mockResolvedValue([{id:'4',listing_id:'3',buyer_id:'5',brief:'A short film'}]);
@@ -17,16 +17,14 @@ it('targets real provider, services, portfolio, enquiry and quotation content fr
   render(<MemoryRouter initialEntries={['/seller/creative']}><SellerCreativePage/></MemoryRouter>);
   await screen.findByRole('button',{name:'Save provider profile'});
   const nav=screen.getByRole('navigation',{name:'Workspace navigation'});
-  for(const [name,id] of [['Provider Profile','provider'],['Services','services'],['Portfolio','portfolio'],['Enquiries','enquiries'],['Quotations','quotations']]){
-    const link=within(nav).getByRole('link',{name});
-    expect(link).toHaveAttribute('href',`/seller/creative#${id}`);
+  for(const id of ['provider','services','portfolio','enquiries','quotations']){
     const target=document.getElementById(id);expect(target).not.toBeNull();
     expect(target?.textContent?.trim().length).toBeGreaterThan(0);
   }
   expect(within(document.getElementById('portfolio')!).getByRole('link',{name:/Film editing/})).toHaveAttribute('href','https://example.test/film');
   expect(within(document.getElementById('quotations')!).getByRole('button',{name:'Send quote'})).toBeInTheDocument();
-  fireEvent.click(within(nav).getByRole('link',{name:'Quotations'}));
-  expect(within(nav).getByRole('link',{name:'Quotations'})).toHaveAttribute('aria-current','location');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('href','/seller/services');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('aria-current','page');
   expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
 });
 
@@ -38,5 +36,6 @@ it('offers only reachable workspace destinations while Creative content is unava
   await screen.findByRole('button',{name:'Try again'});
   expect(within(nav).queryByRole('link',{name:'Services'})).not.toBeInTheDocument();
   expect(within(nav).getByRole('link',{name:'Overview'})).toBeInTheDocument();
-  expect(within(nav).getByRole('link',{name:'Seller Studio'})).toBeInTheDocument();
+  expect(within(nav).getByRole('link',{name:'Business Profile'})).toHaveAttribute('href','/seller/profile');
+  expect(within(nav).getByRole('link',{name:'Service Business'})).toHaveAttribute('href','/seller/services');
 });

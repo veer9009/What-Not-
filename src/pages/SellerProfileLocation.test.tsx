@@ -15,7 +15,7 @@ it('saves GPS only after explicit dispatch confirmation, without copying to publ
     if(options.method!=='GET')writes(path,JSON.parse(String(options.body)));
     return new Response(JSON.stringify(path.endsWith('/auth/me')?{id:1,name:'Maker',email:'maker@example.test',role:'SELLER'}:shop));
   }));
-  render(<MemoryRouter initialEntries={['/seller/profile']}><App/></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/seller/shop-location']}><App/></MemoryRouter>);
   await screen.findByRole('button',{name:'Save profile'});
   expect(screen.queryByLabelText('Latitude')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Use Current Location'}));
@@ -36,7 +36,7 @@ it('ignores cancelled GPS and preserves the existing dispatch point',async()=>{
     if(options.method!=='GET')writes(path,JSON.parse(String(options.body)));
     return new Response(JSON.stringify(path.endsWith('/auth/me')?{id:1,name:'Maker',email:'maker@example.test',role:'SELLER'}:shop));
   }));
-  const view=render(<MemoryRouter initialEntries={['/seller/profile']}><App/></MemoryRouter>);
+  const view=render(<MemoryRouter initialEntries={['/seller/shop-location']}><App/></MemoryRouter>);
   await screen.findByRole('button',{name:'Save profile'});
   fireEvent.click(screen.getByRole('button',{name:'Use Current Location'}));
   fireEvent.click(screen.getByRole('button',{name:'Cancel location request'}));
@@ -57,7 +57,7 @@ it('rejects an invalid device point and ignores a late callback after unmount',a
     if(options.method!=='GET')writes(path);
     return new Response(JSON.stringify(path.endsWith('/auth/me')?{id:1,name:'Maker',email:'maker@example.test',role:'SELLER'}:shop));
   }));
-  const view=render(<MemoryRouter initialEntries={['/seller/profile']}><App/></MemoryRouter>);
+  const view=render(<MemoryRouter initialEntries={['/seller/shop-location']}><App/></MemoryRouter>);
   await screen.findByRole('button',{name:'Save profile'});
   fireEvent.click(screen.getByRole('button',{name:'Use Current Location'}));
   await act(async()=>success({coords:{latitude:91,longitude:0,accuracy:10}} as GeolocationPosition));

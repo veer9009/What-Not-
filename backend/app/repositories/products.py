@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session, selectinload, joinedload
 
 from app.models import Product, SellerProfile, User
 from app.repositories.validation import database_id
+from app.services.business_review import approval_clause
 
 
 class ProductRepository:
@@ -29,8 +30,8 @@ class ProductRepository:
             .options(selectinload(Product.images)).order_by(Product.id).offset(offset).limit(limit)))
 
     def buyer_candidates_without_geography(self, offset: int, limit: int):
-        return list(self.session.scalars(select(Product).where(Product.status == 'APPROVED',
-            Product.is_active.is_(True), Product.stock_quantity > 0)
+        return list(self.session.scalars(select(Product).join(SellerProfile,Product.seller_id==SellerProfile.id).where(Product.status == 'APPROVED',
+            Product.is_active.is_(True), Product.stock_quantity > 0, approval_clause(SellerProfile.user_id))
             .options(selectinload(Product.images)).order_by(Product.id).offset(offset).limit(limit)))
 
     def add(self, product: Product):
@@ -40,7 +41,7 @@ class ProductRepository:
     def _discovery_query(self):
         return (select(Product).join(Product.seller).join(SellerProfile.user)
                 .where(Product.status == 'APPROVED', Product.is_active.is_(True),
-                       Product.stock_quantity > 0, SellerProfile.dispatch_location_confirmed_at.is_not(None),
+                       Product.stock_quantity > 0, SellerProfile.dispatch_location_confirmed_at.is_not(None), approval_clause(SellerProfile.user_id),
                        User.is_active.is_(True), User.role == 'SELLER')
                 .options(selectinload(Product.images), joinedload(Product.seller))
                 .execution_options(populate_existing=True))

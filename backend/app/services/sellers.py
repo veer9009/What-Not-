@@ -6,6 +6,7 @@ from app.schemas.public_discovery import PublicDiscoveryConfirmation, PUBLIC_DIS
 from app.models import SellerProfile
 from app.repositories.sellers import SellerRepository
 from app.repositories.products import ProductRepository
+from app.services.business_review import invalidate_business_review
 from app.services.errors import DuplicateSeller, OwnershipError, SellerNotFound
 from app.services.inputs import SellerCreate, SellerUpdate
 from app.services.operations import write_operation
@@ -61,12 +62,18 @@ class SellerService:
         require_user(self.session, actor_id, lock=True)
         owned_seller(self.session, actor_id, seller_id)
         seller = self.repository.get(seller_id, lock=True)
-        if any(key in {'latitude', 'longitude'} and getattr(seller, key) != value
-               for key, value in data.model_dump(exclude_unset=True).items()):
+        moved=any(key in {'latitude', 'longitude'} and getattr(seller, key) != value
+               for key, value in data.model_dump(exclude_unset=True).items())
+        if moved:
             seller.dispatch_location_confirmed_at = None
             _revoke_public_discovery(seller)
         for key, value in data.model_dump(exclude_unset=True).items():
             setattr(seller, key, value)
+        mapping={'shop_name':'business_name','phone':'phone','description':'description','latitude':'latitude','longitude':'longitude'}
+        changes={mapping[k]: (str(v) if k in {'latitude','longitude'} and v is not None else v or '' if k=='description' else v)
+                 for k,v in data.model_dump(exclude_unset=True).items() if k in mapping}
+        if moved:changes['location_confirmed']=False
+        invalidate_business_review(self.session,actor_id,'PROFILE_EDITED',changes)
         return seller
 
     @write_operation
@@ -82,6 +89,8 @@ class SellerService:
         seller.latitude = data.latitude
         seller.longitude = data.longitude
         seller.dispatch_location_confirmed_at = datetime.now(timezone.utc)
+        invalidate_business_review(self.session,actor_id,'DISPATCH_EDITED',
+            dict(latitude=str(data.latitude),longitude=str(data.longitude),location_confirmed=True))
         return seller
 
     def list_products(self, actor_id: int, seller_id: int, *, offset=0, limit=100):

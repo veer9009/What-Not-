@@ -5,7 +5,7 @@ from sqlalchemy.exc import OperationalError
 from conftest import migration_config
 
 def test_populated_wishlist_refuses_lossy_downgrade(fresh_database_url):
-    config=migration_config(fresh_database_url);command.upgrade(config,'head')
+    config=migration_config(fresh_database_url);command.upgrade(config,'0015')
     engine=create_engine(fresh_database_url)
     try:
         with engine.begin() as connection:
@@ -18,7 +18,7 @@ def test_populated_wishlist_refuses_lossy_downgrade(fresh_database_url):
     finally:engine.dispose()
 
 def test_shopping_downgrade_blocks_new_history_between_check_and_drop(fresh_database_url):
-    config=migration_config(fresh_database_url);command.upgrade(config,'head')
+    config=migration_config(fresh_database_url);command.upgrade(config,'0015')
     engine=create_engine(fresh_database_url)
     outcomes=[]
     try:

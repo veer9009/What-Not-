@@ -26,6 +26,9 @@ class AdminService:
         if target.role=='ADMIN':raise OwnershipError('Admin account status requires the trusted operator process')
         if target.is_active!=is_active:
             target.is_active=is_active
+            if not is_active:
+                from app.services.admin_mfa import revoke_all
+                revoke_all(self.session,target.id)
             self.session.add(AuditEvent(actor_id=actor_id,entity_type='user',entity_id=target_id,
                 action='USER_REACTIVATED' if is_active else 'USER_SUSPENDED',reason=reason))
         return target

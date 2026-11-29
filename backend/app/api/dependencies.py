@@ -69,8 +69,11 @@ def get_current_user(request: Request, subject: dict = Depends(get_access_subjec
     from app.services.refresh_sessions import RefreshSessionService
     if not RefreshSessionService(session).valid(subject['sid'], user):
         raise unauthorized()
-    from app.services.abuse import require_beta_admission
-    require_beta_admission(request.app.state.settings,user.email)
+    from app.services.beta_policy import require_identity
+    require_identity(request.app.state.settings, user.email, user.role)
+    if user.role=='ADMIN':
+        from app.services.admin_mfa import assurance
+        assurance(session,user,subject['sid'],settings=request.app.state.settings)
     return user
 
 
@@ -89,6 +92,15 @@ require_active_user = get_current_user
 require_buyer = require_role('BUYER')
 require_seller = require_role('SELLER')
 require_admin = require_role('ADMIN')
+
+
+def require_verified_business_reviewer(request:Request,user: Annotated[User, Depends(require_admin)],
+        subject:dict=Depends(get_access_subject),session:Session=Depends(get_transaction_session,scope='function')):
+    from app.services.admin_mfa import assurance
+    from app.services.business_review import VerifiedReviewAuthority
+    family=assurance(session,user,subject['sid'],recent=True,settings=request.app.state.settings)
+    return VerifiedReviewAuthority(user.id,family.mfa_verified_at,session_id=family.id)
+
 Buyer = Annotated[User, Depends(require_buyer)]
 Seller = Annotated[User, Depends(require_seller)]
 Admin = Annotated[User, Depends(require_admin)]

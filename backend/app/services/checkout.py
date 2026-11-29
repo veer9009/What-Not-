@@ -22,6 +22,8 @@ class CheckoutService:
         service=OrderService(self.session,settings=self.settings,require_price_confirmation=True)
         return [service.create(OrderPlacement(buyer_id=buyer_id,address_id=data.address_id,seller_id=g.seller_id,items=g.items,payment_method=None if preview else g.payment_method),validate_only=preview) for g in sorted(data.sellers,key=lambda g:g.seller_id)]
     def preview(self,buyer_id,data):
+        from app.services.beta_policy import require_new_transactions
+        require_new_transactions(self.settings)
         data=CheckoutInput.model_validate(data);groups=[]
         for order in self._orders(buyer_id,data,True):
             seller=self.session.get(SellerProfile,order.seller_id)
@@ -31,6 +33,8 @@ class CheckoutService:
         return dict(groups=groups,total=format(sum((Decimal(g['total']) for g in groups),Decimal('0.00')),'.2f'),currency='INR')
     @write_operation
     def create(self,buyer_id,data,key):
+        from app.services.beta_policy import require_new_transactions
+        require_new_transactions(self.settings)
         data=CheckoutInput.model_validate(data);require_user(self.session,buyer_id,role='BUYER',lock=True)
         logical=data.model_dump(mode='json');logical['sellers']=sorted(logical['sellers'],key=lambda g:g['seller_id'])
         for g in logical['sellers']:g['items']=sorted(g['items'],key=lambda i:i['product_id'])

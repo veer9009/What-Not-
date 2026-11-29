@@ -4,7 +4,7 @@ from decimal import Decimal
 from datetime import datetime
 from uuid import UUID
 from typing import TYPE_CHECKING
-from sqlalchemy import BigInteger, DateTime, CheckConstraint, ForeignKey, Numeric, String, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, true, BigInteger, DateTime, CheckConstraint, ForeignKey, Numeric, String, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, IdMixin, TimestampMixin
 
@@ -34,6 +34,7 @@ class Order(IdMixin, TimestampMixin, Base):
     idempotency_key: Mapped[UUID | None] = mapped_column(Uuid)
     request_fingerprint: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(32), server_default="PLACED")
+    business_approval_required: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     confirmation_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

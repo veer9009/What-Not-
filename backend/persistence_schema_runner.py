@@ -83,9 +83,24 @@ class SchemaSelection:
         parser.addoption('--persistence-isolated-schema', action='store_true')
 
 targets=['tests/persistence']
+if '--phase7d-checks' in sys.argv:
+    targets=['tests/persistence/test_seller_documents.py','tests/persistence/test_seller_documents_migration.py']
+    sys.argv.remove('--phase7d-checks')
+if '--phase7c-compatibility' in sys.argv:
+    targets=['tests/persistence/test_authentication.py','tests/persistence/test_authorization.py','tests/persistence/test_seller_phase7b.py','tests/persistence/test_seller_phase7b_migration.py','tests/test_admin_mfa_config.py','tests/test_refresh_sessions.py','tests/test_password_recovery.py','tests/test_auth_security.py','tests/test_seller_beta_policy.py']
+    sys.argv.remove('--phase7c-compatibility')
+if '--phase7c-checks' in sys.argv:
+    targets=['tests/persistence/test_admin_mfa.py','tests/persistence/test_admin_mfa_migration.py']
+    sys.argv.remove('--phase7c-checks')
+if '--phase7b-checks' in sys.argv:
+    targets=['tests/persistence/test_seller_phase7b.py','tests/persistence/test_seller_phase7b_migration.py']
+    sys.argv.remove('--phase7b-checks')
 if '--seller-checks' in sys.argv:
     targets=['tests/persistence/test_seller_module.py','tests/persistence/test_product_images.py','tests/persistence/test_authorization.py','tests/persistence/test_payments.py','tests/persistence/test_creative.py']
     sys.argv.remove('--seller-checks')
+if '--property-checks' in sys.argv:
+    targets=['tests/persistence/test_properties.py']
+    sys.argv.remove('--property-checks')
 if '--all-tests' in sys.argv:
     targets=['tests']
     sys.argv.remove('--all-tests')

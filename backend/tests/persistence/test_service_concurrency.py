@@ -177,6 +177,8 @@ def test_placement_refreshes_cached_dispatch_location(concurrency_engine):
         cached = reader.get(SellerProfile, r['seller'])
         with Session(engine) as writer, writer.begin():
             SellerService(writer).set_dispatch_location(r['owner'], Coordinate(latitude=0, longitude=0))
+            from synthetic_business_review import approve_commerce_owner
+            approve_commerce_owner(writer,r['owner'])
         assert cached.latitude == 19
         with pytest.raises(ServiceError, match='outside the selected delivery address'):
             OrderService(reader).create(OrderPlacement(buyer_id=r['buyer'], seller_id=r['seller'],
@@ -195,6 +197,8 @@ def test_order_holds_dispatch_location_stable_until_commit(concurrency_engine):
     r = seed(engine)
     with Session(engine) as setup, setup.begin():
         SellerService(setup).set_dispatch_location(r['owner'], Coordinate(latitude=19, longitude=72))
+        from synthetic_business_review import approve_commerce_owner
+        approve_commerce_owner(setup,r['owner'])
     pids = Queue()
 
     def move_dispatch():

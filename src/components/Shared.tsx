@@ -1,4 +1,5 @@
 import { SellerWallpaperLayer } from './SellerWallpaper';
+import { SellerApprovalNotice } from './SellerApprovalNotice';
 import { useSellerBusiness } from '../state/SellerBusinessContext';
 import { sellerNavigation } from './SellerNavigation';
 import { Bell, CalendarDays, ClipboardCheck, Code2, FileText, Heart, HelpCircle, House, HousePlus, Images, LayoutDashboard, LogOut, MapPin, Menu, MessageCircle, MessageSquare, Package, Palette, PlusCircle, ShoppingBasket, ShoppingBag, ShoppingCart, Star, Store, UserRound, type LucideIcon } from 'lucide-react';
@@ -86,7 +87,7 @@ function workspaceLinks(role:'buyer'|'seller'|'admin',creative:boolean,sectionsR
   ]:[entry('/admin','Product moderation',ClipboardCheck),entry('/admin/properties','Property reports',HousePlus),entry('/admin/creative','Service moderation',Palette),entry('/admin/operations','Orders & accounts',ShoppingBag),entry('/admin/notifications','Notifications',Bell),entry('/admin/addresses','Addresses',MapPin)];
   if(role==='buyer')links.push(entry('/buyer/wishlist','Wishlist',Heart));
   if(role==='seller')links.push(entry('/seller/payment-settings','Payment settings',Wallet));
-  if(role==='admin')links.push(entry('/admin/payment-settings','Payment destination reviews',Wallet));
+  if(role==='admin'){links.push(entry('/admin/payment-settings','Payment destination reviews',Wallet));links.push(entry('/admin/documents','Assigned document reviews',FileText));}
   links.push(entry(`/${role}/payments`,role==='admin'?'Payments & Transactions':'Payments',Wallet));
   if(role==='buyer')links.splice(6,0,entry('/buyer/professional','Professional Services',Code2));
   if(role==='seller'&&!creative&&!professional)links.splice(6,0,entry('/seller/professional','Professional Dashboard',Code2));
@@ -103,13 +104,15 @@ export function DashboardShell({ role,children,sectionsReady=true }: { role:'buy
   const professional=role==='seller'&&location.pathname==='/seller/professional';
   const workspaceLabel=professional?'Professional Dashboard':creative?'Creative Studio':role==='seller'?'Seller Studio':`${role} workspace`;
   const business=useSellerBusiness();
+  const sellerOnly=role==='seller'&&business.business?.seller_only_beta;
+  const returnLabel=sellerOnly?'Back to seller dashboard':'Back to marketplace';
   const links=role==='seller'?sellerNavigation(business.business?.capabilities):workspaceLinks(role,creative,sectionsReady,professional);
   const logout=<button className="btn btn-outline btn-sm logout-button" aria-label="Log out" title="Log out" onClick={()=>{auth.logout();navigate(role==='admin'?'/admin/login':`/login/${role}`,{replace:true});}}><LogOut size={20} aria-hidden="true"/><span className="nav-label">Log out</span></button>;
   // Resolve anchors after asynchronous sections load, without stealing form focus on later renders.
   useSectionTarget(children);
   return <div className={`dash-shell ${role}${creative?' creative-studio':''}`}>
-    {mobile?<><header className="workspace-mobile-header"><Logo/><span className="workspace-context">{workspaceLabel}</span><NotificationBell/></header><MobileNavigation items={role==='seller'?links.filter(item=>item.href!=='/seller/notifications'):links} role={role} creative={creative} professional={professional} accountControls={<><p className="session-identity">{auth.user?.name}</p>{logout}</>}/></>:<aside className="app-sidebar"><Logo light={role==='admin'||role==='seller'}/><p className="eyebrow workspace-label">{workspaceLabel}</p><SidebarLinks items={role==='seller'?links.filter(item=>item.href!=='/seller/notifications'):links} label="Workspace navigation"/><NotificationBell navigation={role==='seller'}/>{role==='seller'?<div className="seller-account"><span className="seller-account-avatar" aria-hidden="true">{auth.user?.name?.slice(0,1)}</span><div><p className="session-identity">{auth.user?.name}</p><small>Seller account</small></div>{logout}</div>:<><p className="session-identity">{auth.user?.name}</p>{logout}</>}<Link className="back-home" to="/" aria-label="Back to marketplace" title="Back to marketplace"><House size={20} aria-hidden="true"/><span className="nav-label">Back to marketplace</span></Link></aside>}
-    {role==='seller'&&<SellerWallpaperLayer key={auth.user?.id}/>}<main id="main-content" tabIndex={-1}>{children}</main></div>;
+    {mobile?<><header className="workspace-mobile-header"><Logo/><span className="workspace-context">{workspaceLabel}</span><NotificationBell/></header><MobileNavigation items={role==='seller'?links.filter(item=>item.href!=='/seller/notifications'):links} role={role} creative={creative} professional={professional} accountControls={<><p className="session-identity">{auth.user?.name}</p><Link to="/account/security">Account security</Link>{logout}</>}/></>:<aside className="app-sidebar"><Logo light={role==='admin'||role==='seller'}/><p className="eyebrow workspace-label">{workspaceLabel}</p><SidebarLinks items={role==='seller'?links.filter(item=>item.href!=='/seller/notifications'):links} label="Workspace navigation"/><NotificationBell navigation={role==='seller'}/>{role==='seller'?<div className="seller-account"><span className="seller-account-avatar" aria-hidden="true">{auth.user?.name?.slice(0,1)}</span><div><p className="session-identity">{auth.user?.name}</p><small>Seller account</small><Link to="/account/security">Account security</Link></div>{logout}</div>:<><p className="session-identity">{auth.user?.name}</p><Link to="/account/security">Account security</Link>{logout}</>}<Link className="back-home" to={sellerOnly?"/seller":"/"} aria-label={returnLabel} title={returnLabel}><House size={20} aria-hidden="true"/><span className="nav-label">{returnLabel}</span></Link></aside>}
+    {role==='seller'&&<SellerWallpaperLayer key={auth.user?.id}/>}<main id="main-content" tabIndex={-1}>{role==='seller'&&<SellerApprovalNotice/>}{children}</main></div>;
 }
 export function PageTop({ eyebrow,title,action }: { eyebrow:string;title:string;action?:ReactNode }) { return <div className="page-top"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1></div>{action}</div>; }
 export function Metric({ label,value,note }: {label:string;value:string|number;note?:string}) { return <div className="metric"><span>{label}</span><strong>{value}</strong>{note&&<small>{note}</small>}</div>; }

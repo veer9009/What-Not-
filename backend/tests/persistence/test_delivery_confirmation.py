@@ -95,7 +95,9 @@ def test_status_api_other_users_cannot_confirm(auth_client, db, records, role):
     db.add(actor)
     db.flush()
     path = f"/api/v1/orders/{records['order'].id}/status"
-    assert auth_client.patch(path, headers=bearer(actor.id), json={'status': 'COMPLETED'}).status_code == 403
+    from synthetic_admin_mfa import synthetic_admin_session
+    headers=synthetic_admin_session(auth_client,db,actor) if role=='ADMIN' else bearer(actor.id)
+    assert auth_client.patch(path, headers=headers, json={'status': 'COMPLETED'}).status_code == 403
     assert records['order'].status == 'DELIVERED'
 
 

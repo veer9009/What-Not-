@@ -65,6 +65,8 @@ def setup_flow(db, records):
     db.add(admin); db.flush()
     service = CreativeService(db)
     seller, buyer = records['seller_user'].id, records['buyer'].id
+    from synthetic_business_review import approved_business
+    approved_business(db,seller,admin)
     service.save_provider(seller, ProviderInput(display_name='Studio', bio='Design'))
     listing = service.create_listing(seller, ListingInput(title='Design', description='Brand', category='Video Editing', pricing='FIXED', amount='100', remote=True))
     service.moderate(admin.id, listing.id, ModerationInput(status='APPROVED',expected_updated_at=listing.updated_at))

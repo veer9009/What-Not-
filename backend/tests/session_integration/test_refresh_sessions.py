@@ -114,6 +114,17 @@ def test_used_refresh_replay_revokes_family_and_latest_access(system):
 @pytest.mark.parametrize('role,hours',[('BUYER',8),('SELLER',8),('ADMIN',.25)])
 def test_absolute_role_session_ceiling_and_no_sliding_extension(system,role,hours):
     client,engine,settings,actors,app=system
+    if role=='ADMIN':
+        # MFA HTTP admission has its own suite; isolate family rotation here.
+        from app.services.refresh_sessions import RefreshSessionService
+        with Session(engine) as session,session.begin():
+            service=RefreshSessionService(session)
+            family,raw=service.create(session.get(User,actors[role]['id']))
+            deadline=family.expires_at
+            assert (deadline-family.created_at).total_seconds()==pytest.approx(hours*3600,abs=1)
+            assert service.rotate(raw) is not None
+            assert family.expires_at==deadline
+        return
     response=login(system,role)
     with engine.connect() as connection:
         row=connection.execute(text('SELECT created_at,expires_at FROM auth_sessions WHERE user_id=:id'),{'id':actors[role]['id']}).one()
@@ -243,6 +254,11 @@ def test_order_action_and_confirmed_delivery_ownership_survive_renewal(system, e
         session.add_all([product, order]); session.flush()
         session.add(OrderItem(order_id=order.id, product_id=product.id, seller_id=shop.id,
                               product_name=product.name, quantity=1, unit_price='1'))
+        from app.models.seller_business import SellerBusiness
+        from app.services.business_review import BusinessReviewService,VerifiedReviewAuthority
+        owner=actors['SELLER']['id']
+        session.add(SellerBusiness(user_id=owner,review_status='PENDING_REVIEW'));session.flush()
+        BusinessReviewService(session).review(VerifiedReviewAuthority(actors['ADMIN']['id'],datetime.now(timezone.utc)),owner,0,'APPROVED')
         order_id, stranger_email = order.id, stranger.email
     buyer = login(system, 'BUYER')
     path = f'/api/v1/orders/{order_id}'
@@ -259,5 +275,7 @@ def test_order_action_and_confirmed_delivery_ownership_survive_renewal(system, e
     other = client.post('/api/v1/auth/login', headers=CSRF, json={'email':stranger_email,'password':PASSWORD})
     assert other.status_code == 200
     assert client.get(path+'/fulfillment', headers=access(other)).status_code == 403
-    admin = login(system, 'ADMIN')
-    assert client.get(path, headers=access(admin)).status_code == 403
+    from tests.persistence.synthetic_admin_mfa import synthetic_admin_session
+    with Session(engine) as session,session.begin():
+        admin_headers=synthetic_admin_session(client,session,session.get(User,actors['ADMIN']['id']))
+    assert client.get(path, headers=admin_headers).status_code == 403

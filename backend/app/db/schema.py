@@ -1,2 +1,2 @@
 """Schema required by this application build; upgrades remain an operator action."""
-EXPECTED_REVISION = '0020'
+EXPECTED_REVISION = '0023'
